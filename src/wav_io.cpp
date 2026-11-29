@@ -5,7 +5,9 @@
 #define DR_MP3_IMPLEMENTATION
 #include "dr_libs/dr_mp3.h"
 
+#include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -118,8 +120,10 @@ LoadResult loadAudioFile(const std::string& path) {
     // less come in as 16-bit; everything else (24-bit, float, ogg...) as
     // 32-bit.
     int sub = info.format & SF_FORMAT_SUBMASK;
+    // (A-law / u-law decode to 16-bit values, so they count as 16-bit.)
     bool is16 = (sub == SF_FORMAT_PCM_16 || sub == SF_FORMAT_PCM_S8 ||
-                 sub == SF_FORMAT_PCM_U8);
+                 sub == SF_FORMAT_PCM_U8 || sub == SF_FORMAT_ALAW ||
+                 sub == SF_FORMAT_ULAW);
     d->format = is16 ? SampleFormat::Int16 : SampleFormat::Float32;
 
     int nch = info.channels > 2 ? 2 : info.channels; // mono or stereo only
@@ -214,7 +218,74 @@ void putTag(std::vector<uint8_t>& v, const char* t) {
 }
 } // namespace
 
+// ---- G.711 (ITU-T) ----------------------------------------------------------
+// Decoders are the standard reference ones (same values libsndfile reads
+// back). The encoders pick the code whose decoded value is NEAREST to the
+// input (a 64K table built once), i.e. rounding instead of the reference
+// encoder's truncation.
+int decodeALaw(uint8_t a) {
+    a ^= 0x55;
+    int t = (a & 0x0f) << 4;
+    const int seg = (a & 0x70) >> 4;
+    if (seg == 0) t += 8;
+    else {
+        t += 0x108;
+        t <<= seg - 1;
+    }
+    return (a & 0x80) ? t : -t;
+}
+
+int decodeMuLaw(uint8_t u) {
+    u = (uint8_t)~u;
+    int t = ((u & 0x0f) << 3) + 0x84;
+    t <<= (u & 0x70) >> 4;
+    return (u & 0x80) ? (0x84 - t) : (t - 0x84);
+}
+
+namespace {
+struct G711Table {
+    std::vector<uint8_t> code; // index x + 32768
+    explicit G711Table(int (*decode)(uint8_t)) : code(65536) {
+        std::vector<std::pair<int, uint8_t>> lv;
+        for (int c = 0; c < 256; ++c) lv.push_back({decode((uint8_t)c), (uint8_t)c});
+        std::sort(lv.begin(), lv.end());
+        size_t j = 0;
+        for (int x = -32768; x <= 32767; ++x) {
+            while (j + 1 < lv.size() && std::abs(lv[j + 1].first - x) <= std::abs(lv[j].first - x)) ++j;
+            code[(size_t)(x + 32768)] = lv[j].second;
+        }
+    }
+};
+int clamp16(int x) { return std::min(32767, std::max(-32768, x)); }
+} // namespace
+
+uint8_t encodeALaw(int x) {
+    static const G711Table t(decodeALaw);
+    return t.code[(size_t)(clamp16(x) + 32768)];
+}
+
+uint8_t encodeMuLaw(int x) {
+    static const G711Table t(decodeMuLaw);
+    return t.code[(size_t)(clamp16(x) + 32768)];
+}
+
 bool exportWavSmpl(const std::string& path, const AudioData& d, int bitDepth,
+                   int64_t loopStart, int64_t loopEnd, int rootNote,
+                   float tuneCents, std::string& errorOut, bool* scaledDown,
+                   bool includeCue, int loopType) {
+    WavEncoding enc;
+    switch (bitDepth) {
+    case 8: enc = WavEncoding::Pcm8; break;
+    case 16: enc = WavEncoding::Pcm16; break;
+    case 24: enc = WavEncoding::Pcm24; break;
+    case 32: enc = WavEncoding::Float32; break;
+    default: errorOut = "Unsupported bit depth (8/16/24/32)"; return false;
+    }
+    return exportWavSmpl(path, d, enc, loopStart, loopEnd, rootNote, tuneCents, errorOut, scaledDown,
+                         includeCue, loopType);
+}
+
+bool exportWavSmpl(const std::string& path, const AudioData& d, WavEncoding enc,
                    int64_t loopStart, int64_t loopEnd, int rootNote,
                    float tuneCents, std::string& errorOut, bool* scaledDown,
                    bool includeCue, int loopType) {
@@ -222,28 +293,31 @@ bool exportWavSmpl(const std::string& path, const AudioData& d, int bitDepth,
         errorOut = "No audio to export";
         return false;
     }
-    if (bitDepth != 16 && bitDepth != 24 && bitDepth != 32) {
-        errorOut = "Unsupported bit depth (16/24/32)";
-        return false;
-    }
     const int nch = d.channels();
     const int64_t n = d.frames();
-    const bool f32 = bitDepth == 32;
-    const uint16_t bits = (uint16_t)bitDepth;
+    const bool f32 = enc == WavEncoding::Float32;
+    const bool g711 = enc == WavEncoding::ALaw || enc == WavEncoding::MuLaw;
+    const uint16_t bits = enc == WavEncoding::Pcm16 ? 16 : enc == WavEncoding::Pcm24 ? 24 : f32 ? 32 : 8;
 
     // If the document's peak exceeds what the target integer format can
     // hold, scale the WHOLE file down so the peak lands exactly on that
     // format's ceiling -- clipping would distort every sample above it,
     // scaling only makes the file quieter. 32-bit float has no practical
-    // ceiling here, so it's exempt.
+    // ceiling here, so it's exempt. A-law / u-law encode 16-bit input, so
+    // their ceiling is the 16-bit one.
     float scale = 1.0f;
     if (!f32) {
-        const float ceiling = bits == 24 ? kInt24Max : kInt16Max;
+        const float ceiling = enc == WavEncoding::Pcm24 ? kInt24Max
+                              : enc == WavEncoding::Pcm8 ? 127.0f / 128.0f
+                                                         : kInt16Max;
         float peak = d.peakAbs();
         if (peak > ceiling) scale = ceiling / peak;
     }
     if (scaledDown) *scaledDown = (scale != 1.0f);
-    const uint16_t fmt = f32 ? 3 /*IEEE float*/ : 1 /*PCM*/;
+    const uint16_t fmt = f32                         ? 3 /*IEEE float*/
+                         : enc == WavEncoding::ALaw  ? 6 /*A-law*/
+                         : enc == WavEncoding::MuLaw ? 7 /*u-law*/
+                                                     : 1 /*PCM*/;
     const uint32_t sr = (uint32_t)std::lround(d.sampleRate);
     const uint32_t blockAlign = nch * bits / 8;
     const uint64_t dataBytes64 = (uint64_t)n * blockAlign;
@@ -261,13 +335,21 @@ bool exportWavSmpl(const std::string& path, const AudioData& d, int bitDepth,
     putTag(out, "WAVE");
 
     putTag(out, "fmt ");
-    put32(out, 16);
+    put32(out, g711 ? 18 : 16);
     put16(out, fmt);
     put16(out, (uint16_t)nch);
     put32(out, sr);
     put32(out, sr * blockAlign);
     put16(out, (uint16_t)blockAlign);
     put16(out, bits);
+    if (g711) {
+        // Non-PCM formats: WAVEFORMATEX with cbSize = 0, plus the 'fact'
+        // chunk (frame count) the spec requires for them.
+        put16(out, 0);
+        putTag(out, "fact");
+        put32(out, 4);
+        put32(out, (uint32_t)n);
+    }
 
     // ---- smpl chunk: loop points + unity note + pitch fraction ----
     // The sample's own tuning is the opposite of the correction applied: if
@@ -310,6 +392,22 @@ bool exportWavSmpl(const std::string& path, const AudioData& d, int bitDepth,
                 *p++ = (uint8_t)(v & 0xff);
                 *p++ = (uint8_t)((v >> 8) & 0xff);
                 *p++ = (uint8_t)((v >> 16) & 0xff);
+            }
+    } else if (enc == WavEncoding::Pcm8) {
+        // WAV's 8-bit PCM is unsigned, 128 = silence.
+        for (int64_t i = 0; i < n; ++i)
+            for (int c = 0; c < nch; ++c) {
+                float s = d.ch[c][(size_t)i] * scale;
+                int v = (int)std::lround(s * 128.f);
+                v = std::min(127, std::max(-128, v));
+                *p++ = (uint8_t)(v + 128);
+            }
+    } else if (g711) {
+        const bool alaw = enc == WavEncoding::ALaw;
+        for (int64_t i = 0; i < n; ++i)
+            for (int c = 0; c < nch; ++c) {
+                const int v = (int)std::lround(d.ch[c][(size_t)i] * scale * 32768.f);
+                *p++ = alaw ? encodeALaw(v) : encodeMuLaw(v);
             }
     } else {
         for (int64_t i = 0; i < n; ++i)

@@ -2437,6 +2437,58 @@ int main(int argc, char** argv) {
                                  : "24-bit: datos exactos (escalados si hace falta, cuantizados)");
             }
         }
+
+        // 8-bit PCM (unsigned), A-law y u-law: mismo chunk smpl, recarga con
+        // libsndfile y datos exactos respecto de lo que debe producir el
+        // codificador (8-bit: cuantizado a 1/128; G.711: el codigo cuyo valor
+        // decodificado es el mas cercano -- y libsndfile decodifica igual que
+        // decodeALaw/decodeMuLaw).
+        {
+            const float peak = doc.data()->peakAbs();
+            struct Case { WavEncoding enc; const char* name; uint16_t tag; };
+            for (Case cs : {Case{WavEncoding::Pcm8, "8-bit", 1}, Case{WavEncoding::ALaw, "A-law", 6},
+                            Case{WavEncoding::MuLaw, "u-law", 7}}) {
+                const std::string nm = cs.name;
+                std::string cpath = tmpdir + "/neolooper_test_" + nm + ".wav";
+                CHECK(exportWavSmpl(cpath, *doc.data(), cs.enc, doc.loopStart(), doc.loopEnd(),
+                                    doc.rootNote(), doc.tuneCents(), err),
+                      (nm + ": exportar WAV").c_str());
+                {
+                    FILE* f = fopen(cpath.c_str(), "rb");
+                    unsigned char hdr[36] = {};
+                    if (f) {
+                        CHECK(fread(hdr, 1, 36, f) == 36, (nm + ": leer cabecera").c_str());
+                        fclose(f);
+                    }
+                    CHECK(hdr[20] == cs.tag && hdr[21] == 0 && hdr[34] == 8,
+                          (nm + ": fmt con el format tag correcto y 8 bits por muestra").c_str());
+                }
+                LoadResult rc = loadAudioFile(cpath);
+                CHECK(rc.data != nullptr && rc.data->frames() == doc.frames() && rc.data->channels() == 2,
+                      (nm + ": recarga con longitud y canales correctos").c_str());
+                if (!rc.data) continue;
+                CHECK(rc.hasInstrument && rc.loopStart == 100 && rc.loopEnd == 40000 && rc.rootNote == 69,
+                      (nm + ": chunk smpl intacto").c_str());
+                CHECK(rc.data->format == SampleFormat::Int16, (nm + ": se carga como 16-bit").c_str());
+                const float ceiling = cs.enc == WavEncoding::Pcm8 ? 127.f / 128.f : kInt16Max;
+                const float preScale = peak > ceiling ? ceiling / peak : 1.0f;
+                double maxErr = 0;
+                for (int c = 0; c < 2; ++c)
+                    for (int i = 0; i < 4000; ++i) {
+                        const float sScaled = doc.data()->ch[(size_t)c][(size_t)i] * preScale;
+                        double ref;
+                        if (cs.enc == WavEncoding::Pcm8) {
+                            ref = std::min(127.0, std::max(-128.0, (double)std::lround(sScaled * 128.f))) / 128.0;
+                        } else {
+                            const int v = (int)std::lround(sScaled * 32768.f);
+                            ref = (cs.enc == WavEncoding::ALaw ? decodeALaw(encodeALaw(v))
+                                                               : decodeMuLaw(encodeMuLaw(v))) / 32768.0;
+                        }
+                        maxErr = std::max(maxErr, std::fabs(rc.data->ch[(size_t)c][(size_t)i] - ref));
+                    }
+                CHECK(maxErr < 1e-6, (nm + ": datos exactos tras la recarga").c_str());
+            }
+        }
     }
 
     // export FLAC (audio via libsndfile + smpl/cue/labl embebidos como
@@ -4089,6 +4141,30 @@ int main(int argc, char** argv) {
         CHECK(exportWavSmpl(path16b, *d2, 16, -1, -1, 60, 0.f, err, &scaledDown2),
               "export sin escalar: exportar WAV 16-bit con pico dentro de rango");
         CHECK(!scaledDown2, "export sin escalar: scaledDown queda en false cuando no hace falta escalar");
+    }
+
+    // --- G.711 (wav_io): el codificador elige SIEMPRE el codigo cuyo valor
+    // decodificado es el mas cercano, y los decodificadores dan los valores
+    // de referencia de la norma.
+    {
+        CHECK(decodeALaw(0xD5) == 8 && decodeALaw(0x55) == -8 && decodeALaw(0xAA) == 32256 &&
+                  decodeALaw(0x2A) == -32256,
+              "G.711: valores de referencia de A-law");
+        CHECK(decodeMuLaw(0xFF) == 0 && decodeMuLaw(0x80) == 32124 && decodeMuLaw(0x00) == -32124,
+              "G.711: valores de referencia de u-law");
+        bool nearestA = true, nearestU = true;
+        for (int x = -32768; x <= 32767; x += 7) {
+            const int ea = std::abs(decodeALaw(encodeALaw(x)) - x);
+            const int eu = std::abs(decodeMuLaw(encodeMuLaw(x)) - x);
+            for (int c = 0; c < 256; ++c) {
+                if (std::abs(decodeALaw((uint8_t)c) - x) < ea) nearestA = false;
+                if (std::abs(decodeMuLaw((uint8_t)c) - x) < eu) nearestU = false;
+            }
+        }
+        CHECK(nearestA, "G.711: A-law codifica al valor mas cercano");
+        CHECK(nearestU, "G.711: u-law codifica al valor mas cercano");
+        CHECK(encodeALaw(100000) == encodeALaw(32767) && encodeMuLaw(-100000) == encodeMuLaw(-32768),
+              "G.711: fuera de rango satura");
     }
 
     // --- freezestretchdsp (loopmods/freeze_stretch_dsp.hpp): ambiance

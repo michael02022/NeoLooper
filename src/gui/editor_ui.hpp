@@ -79,12 +79,13 @@ private:
     std::string importDir_;
     bool exportDirPending_ = false;
     void openExportDialog(const char* title, std::vector<std::string> exts, const std::string& name);
-    // Bit depth of the exported WAV (index into the dialog's combo: 0=16,
-    // 1=24, 2=32 float). Remembers the last choice for the session; starts
+    // Encoding of the exported WAV (index into the dialog's combo: 0=8-bit,
+    // 1=A-law, 2=u-law, 3=16, 4=24, 5=32 float -- see WavEncoding).
+    // Remembers the last choice for the session; starts
     // at 16-bit, the most compatible option (32-bit float, though it's the
     // only lossless one from a 32-bit document, isn't read by all sampler
     // software -- e.g. Polyphone silently fails to import it).
-    int exportBitsIdx_ = 0;
+    int exportBitsIdx_ = 3;
     // Loop type for Export WAV (see riffchunks::buildSmpl's loopType):
     // 0 = forward, 1 = alternating/ping-pong -- lets a sampler that
     // supports native ping-pong playback loop the file that way.

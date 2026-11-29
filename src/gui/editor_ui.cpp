@@ -201,7 +201,10 @@ void EditorUI::exportRequested() {
     fileDlgPurpose_ = 1;
     std::string base = doc_.sampleName().empty() ? "loop" : doc_.sampleName();
     openExportDialog("Export WAV", {".wav"}, base + ".wav");
-    fileDlg_.addCombo("Depth", {"16-bit PCM", "24-bit PCM", "32-bit float"}, exportBitsIdx_);
+    fileDlg_.addCombo("Depth",
+                      {"8-bit PCM", "A-law (8-bit)", "\xC2\xB5-law (8-bit)", "16-bit PCM", "24-bit PCM",
+                       "32-bit float"},
+                      exportBitsIdx_);
     fileDlg_.addCombo("Loop type", {"Forward", "Alternating (ping-pong)"}, exportWavLoopTypeIdx_);
     fileDlg_.setCheckbox("Export markers (cues)", exportCuesEnabled_);
 }
@@ -843,9 +846,15 @@ void EditorUI::drawToolbar() {
             ImGui::TextUnformatted(label);
         else
             ImGui::TextDisabled("%s", label);
-        if (hasAudio)
-            ImGui::SetItemTooltip("%lld bytes\nAudio data only - no header included in size number",
-                                  (long long)bytes);
+        if (hasAudio) {
+            // Exported as 8-bit (PCM, A-law or u-law: all 1 byte per sample).
+            const int64_t bytes8 = doc_.frames() * (int64_t)d->channels();
+            const std::string s8 = formatBytes(bytes8);
+            ImGui::SetItemTooltip("%lld bytes\n"
+                                  "8-bit: %s (%lld bytes)\n"
+                                  "Audio data only - no header included in size number",
+                                  (long long)bytes, s8.c_str(), (long long)bytes8);
+        }
     }
 
     // sample rate popup
@@ -1427,11 +1436,11 @@ void EditorUI::drawDialogs() {
                 exportBitsIdx_ = fileDlg_.comboValue(0);
                 exportWavLoopTypeIdx_ = fileDlg_.comboValue(1);
                 exportCuesEnabled_ = fileDlg_.checkboxValue();
-                const int bitDepths[] = {16, 24, 32};
+                const WavEncoding encs[] = {WavEncoding::Pcm8,  WavEncoding::ALaw,  WavEncoding::MuLaw,
+                                            WavEncoding::Pcm16, WavEncoding::Pcm24, WavEncoding::Float32};
                 std::string err;
                 bool scaledDown = false;
-                if (exportWavSmpl(fileDlg_.result(), *d,
-                                  bitDepths[std::min(2, std::max(0, exportBitsIdx_))],
+                if (exportWavSmpl(fileDlg_.result(), *d, encs[std::min(5, std::max(0, exportBitsIdx_))],
                                   doc_.loopStart(), doc_.loopEnd(), doc_.rootNote(),
                                   doc_.tuneCents(), err, &scaledDown, exportCuesEnabled_,
                                   exportWavLoopTypeIdx_))

@@ -16,6 +16,7 @@ sudo apt install libsndfile1 librubberband2 libvorbisfile3
 ## Features
 
 * Record from the DAW or import your sample in WAV, AIFF/AIF, FLAC, OGG and MP3 formats, from 16-bit and 24-bit up to 32-bit float.
+* Export WAV as 8-bit, 16-bit or 24-bit PCM, 32-bit float, or 8-bit A-law / µ-law (G.711), with the loop points, root note and tune in the `smpl` chunk.
 * The edited sample is loaded in RAM. No disk is involved.
 * Real-time preview.
 * Piano included to test the sample in a sampler use case. Right-click to set the root note of the sample.
