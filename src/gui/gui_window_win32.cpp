@@ -87,19 +87,43 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
-void registerClassOnce(HINSTANCE hInst) {
-    static bool done = false;
-    if (done) return;
-    done = true;
+// The window class belongs to THIS module (the plugin DLL), not the host
+// exe, and is unregistered when the last window closes. Registering it under
+// the host's HINSTANCE and never unregistering it (as before) left it alive
+// after the host unloaded the plugin (removing it from a track), still
+// pointing at the old wndProc address: when the DLL was loaded again at a
+// different base, the new windows dispatched into unmapped code
+// (STATUS_FATAL_USER_CALLBACK_EXCEPTION / a dead UI). Windows never
+// unregisters a DLL's classes on unload by itself.
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+HINSTANCE pluginModule() { return reinterpret_cast<HINSTANCE>(&__ImageBase); }
+
+std::mutex g_classMutex;
+int g_classUsers = 0; // live GUI windows of this module (any instance)
+
+void acquireWindowClass() {
+    std::lock_guard<std::mutex> l(g_classMutex);
+    if (g_classUsers++ > 0) return;
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.style = CS_OWNDC; // required by ImGui_ImplWin32_InitForOpenGL
     wc.lpfnWndProc = wndProc;
-    wc.hInstance = hInst;
+    wc.hInstance = pluginModule();
     wc.hCursor = nullptr; // ImGui_ImplWin32 drives the cursor shape itself
     wc.lpszClassName = kClassName;
     RegisterClassExW(&wc);
 }
+
+// After the window using it has been destroyed.
+void releaseWindowClass() {
+    std::lock_guard<std::mutex> l(g_classMutex);
+    if (--g_classUsers == 0) UnregisterClassW(kClassName, pluginModule());
+}
+
+struct WindowClassUse {
+    WindowClassUse() { acquireWindowClass(); }
+    ~WindowClassUse() { releaseWindowClass(); }
+};
 
 // sndfile.dll/rubberband-3.dll are /DELAYLOAD-ed (see CMakeLists.txt and
 // win_delayload.cpp) so their own LoadLibrary only happens on first actual
@@ -189,8 +213,11 @@ void GuiWindow::setSize(uint32_t w, uint32_t h) {
 void GuiWindow::threadMain() {
     primeDelayLoadedLibs();
 
-    HINSTANCE hInst = GetModuleHandleW(nullptr);
-    registerClassOnce(hInst);
+    HINSTANCE hInst = pluginModule();
+    // Declared before the window: destroyed (unregistering the class if this
+    // was the last window) after every DestroyWindow below, early returns
+    // included.
+    WindowClassUse classUse;
 
     WndCtx ctx{&onFileDrop_};
 

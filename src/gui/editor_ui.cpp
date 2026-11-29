@@ -144,6 +144,7 @@ void EditorUI::openPath(const std::string& path) {
         return;
     }
     eng_.pause();
+    paused_ = false; // a new sample: nothing to resume
     for (auto& m : modules_) m->close(eng_);
     // The filter too: if left open it would keep operating (and sounding in
     // preview) on the snapshot of the PREVIOUS sample.
@@ -282,6 +283,7 @@ void EditorUI::playPressed() {
 
 void EditorUI::stopPressed() {
     eng_.pause();
+    paused_ = false;
     if (eng_.previewActive()) {
         eng_.seek(0.0);
     } else if (doc_.hasSelection()) {
@@ -642,11 +644,34 @@ void EditorUI::drawToolbar() {
         ImGui::SetItemTooltip("Play");
     }
     ImGui::SameLine();
-    if (toolbarButton(ICON_FA_PAUSE, true, false, kTransportW)) {
-        if (eng_.isRecording()) toggleRecord();
-        else eng_.pause();
+    // Pause <-> Resume. Anything that plays (Play, a piano key, a module
+    // preview) or empties the editor drops the paused state.
+    if (eng_.isPlaying() || eng_.isRecording() || !has) paused_ = false;
+    if (paused_) {
+        // Dark gray, so it can't be mistaken for the Play button next to it.
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.20f, 0.22f, 1.f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.30f, 0.30f, 0.33f, 1.f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.15f, 0.15f, 0.16f, 1.f));
+        // "##resume": same icon as Play, so it needs its own ImGui ID.
+        bool resume = ImGui::Button(ICON_FA_PLAY "##resume", ImVec2(kTransportW, 0.f));
+        ImGui::PopStyleColor(3);
+        ImGui::SetItemTooltip("Resume (continues from where it was paused)");
+        if (resume) {
+            eng_.resume();
+            paused_ = false;
+        }
+    } else {
+        const bool canPause = eng_.isPlaying() || eng_.isRecording();
+        if (toolbarButton(ICON_FA_PAUSE, canPause, false, kTransportW)) {
+            if (eng_.isRecording()) {
+                toggleRecord();
+            } else {
+                eng_.pause();
+                paused_ = true;
+            }
+        }
+        ImGui::SetItemTooltip("Pause");
     }
-    ImGui::SetItemTooltip("Pause");
     ImGui::SameLine();
     if (toolbarButton(ICON_FA_CIRCLE, true, eng_.isRecording(), kTransportW))
         toggleRecord();

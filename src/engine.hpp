@@ -56,6 +56,9 @@ public:
 
     void play();                 // resumes from the playhead
     void pause();                // freezes the playhead
+    // Undoes pause(): plays on from the frozen playhead with the same note
+    // (root or piano key), unlike play(), which goes back to the root note.
+    void resume();
     void playFromNote(int note); // piano: triggers from the start at that pitch
     void seek(double frame);
 

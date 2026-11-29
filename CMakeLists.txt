@@ -411,6 +411,12 @@ if(NEOLOOPER_BUILD_VST3 OR NEOLOOPER_BUILD_STANDALONE)
   include(FetchContent)
   set(CLAP_SDK_ROOT ${CMAKE_SOURCE_DIR}/third_party/clap CACHE PATH "CLAP SDK used by clap-wrapper")
   set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES ON CACHE BOOL "clap-wrapper fetches the SDKs it needs")
+  # clap-wrapper defaults to the static MSVC runtime (/MT) when this is
+  # unset, but the plugin objects and the vcpkg DLLs use the dynamic one
+  # (/MD); mixing both fails to link (LNK2038/LNK2005). Keep it dynamic.
+  if(MSVC AND NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+  endif()
   FetchContent_Declare(clap-wrapper
     GIT_REPOSITORY https://github.com/free-audio/clap-wrapper.git
     GIT_TAG v0.18.0
@@ -426,6 +432,8 @@ if(NEOLOOPER_BUILD_VST3)
     OUTPUT_NAME "NeoLooper"
     BUNDLE_VERSION "${PROJECT_VERSION}"
     ASSET_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+  # Its OUTPUT_NAME is the .clap's too: keep MSVC's NeoLooper.pdb for the .clap.
+  set_target_properties(neolooper_vst3 PROPERTIES PDB_NAME "NeoLooper_vst3")
   if(NOT WIN32)
     # Use the clap_entry linked into this very binary. (On Linux the
     # wrapper's own self-lookup dlsym()s with a null handle, which misses a
@@ -450,6 +458,11 @@ if(NEOLOOPER_BUILD_STANDALONE)
     BUNDLE_VERSION "${PROJECT_VERSION}"
     WINDOW_SIZE "1150x720"
     BACKGROUND_COLOR "#0f0f0f")
+  # Same OUTPUT_NAME as the .clap: on MSVC both would write NeoLooper.lib/
+  # .exp/.pdb into the same folder, and a parallel build fails (LNK1104).
+  set_target_properties(neolooper_standalone PROPERTIES
+    ARCHIVE_OUTPUT_NAME "NeoLooper_standalone"
+    PDB_NAME "NeoLooper_standalone")
 endif()
 
 # Host de prueba minimo: carga el .clap, lo instancia y procesa audio sin GUI.
@@ -503,6 +516,12 @@ target_link_libraries(core_test PRIVATE
   ${SNDFILE_TARGET} ${RUBBERBAND_TARGET} ${FLAC_TARGET} ${VORBIS_TARGET} ${VORBISENC_TARGET}
   ${VORBISFILE_TARGET} ${OGG_TARGET}
   Threads::Threads ${M_LIB})
+if(MSVC)
+  # main() keeps several Engine instances on the stack (each holds a 256 KB
+  # scope ring) and MSVC reserves them all at once: overflows Windows' 1 MB
+  # default stack. 8 MB, like Linux. (The plugin heap-allocates its Engine.)
+  target_link_options(core_test PRIVATE /STACK:8388608)
+endif()
 
 # Tests of the extra loop modules (Ensemble, Random Phase) and of the Freeze/
 # Rotation options, in their own executable next to core_test.

@@ -45,6 +45,10 @@ void Engine::play() {
 
 void Engine::pause() { transport_.store(Stopped); }
 
+void Engine::resume() {
+    if (transport_.load() != Playing) transport_.store(Playing);
+}
+
 void Engine::playFromNote(int note) {
     curNote_.store(note);
     keyNote_.store(true);

@@ -58,6 +58,10 @@ private:
     // stopping rewinds to the starting point.
     void playPressed();
     void stopPressed();
+    // Set by the Pause button while playing: the playhead is frozen and the
+    // same button now resumes from it (Play/Stop still restart/rewind).
+    // Cleared by anything else that stops or restarts playback.
+    bool paused_ = false;
     bool anyModuleOpen() const;
     // The preview doc of whichever stretchMethods_ entry is currently
     // open, or null (only one is open at a time -- see the Stretch
