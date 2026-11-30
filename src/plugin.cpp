@@ -238,6 +238,7 @@ bool guiCreate(const clap_plugin_t* plugin, const char* api, bool is_floating) {
         p->window.reset();
         return false;
     }
+    if (p->standalone) p->window->setAppIcon(true);
     // Standalone: the settings-flag timer (see Plugin::hostTimer). Registered
     // here, not in init(): the Linux standalone's timers live on its window,
     // which doesn't exist yet at init() time.

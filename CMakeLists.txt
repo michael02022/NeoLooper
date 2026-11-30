@@ -457,7 +457,11 @@ if(NEOLOOPER_BUILD_STANDALONE)
     PLUGIN_ID "com.michael02022.neolooper"
     BUNDLE_VERSION "${PROJECT_VERSION}"
     WINDOW_SIZE "1150x720"
-    BACKGROUND_COLOR "#0f0f0f")
+    BACKGROUND_COLOR "#0f0f0f"
+    # Icons generated from icons/neolooper.png by tools/make_icons.py (Linux
+    # sets it on the window itself: src/gui/app_icon_data.hpp).
+    WINDOWS_ICON "${CMAKE_SOURCE_DIR}/icons/neolooper.ico"
+    MACOS_ICON "${CMAKE_SOURCE_DIR}/icons/neolooper.icns")
   # Same OUTPUT_NAME as the .clap: on MSVC both would write NeoLooper.lib/
   # .exp/.pdb into the same folder, and a parallel build fails (LNK1104).
   set_target_properties(neolooper_standalone PROPERTIES

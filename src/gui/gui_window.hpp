@@ -27,6 +27,11 @@ public:
     void setParent(intptr_t nativeParent);
     void setVisible(bool visible);
     void setSize(uint32_t w, uint32_t h);
+    // Standalone only (call before setParent): also gives the top-level
+    // window we get embedded into the NeoLooper icon. Linux: _NET_WM_ICON
+    // (clap-wrapper's X11 window has none); Windows/macOS: no-op, the
+    // standalone carries the icon itself (WINDOWS_ICON / MACOS_ICON).
+    void setAppIcon(bool on) { appIcon_.store(on); }
 
     void getSize(uint32_t& w, uint32_t& h) const {
         w = width_.load();
@@ -45,6 +50,7 @@ private:
     // (no usable GLX on this display, or NEOLOOPER_SOFTWARE_RENDER=1).
     bool soft_ = false;
     std::atomic<bool> running_{false};
+    std::atomic<bool> appIcon_{false};
     std::atomic<uint32_t> width_{1150}, height_{720};
 
     // command mailbox, host -> GUI thread

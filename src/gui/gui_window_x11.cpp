@@ -23,6 +23,7 @@
 #include "backends/imgui_impl_opengl2.h"
 
 #include "IconsFontAwesome4.h"
+#include "app_icon_data.hpp"
 #include "fontawesome_data.hpp"
 #include "imgui_soft_renderer.hpp"
 
@@ -31,6 +32,46 @@
 thread_local ImGuiContext* g_sclImGuiTls = nullptr;
 
 namespace {
+
+// Standalone: sets the NeoLooper icon (_NET_WM_ICON) on the top-level window
+// that `from` lives in. clap-wrapper embeds the editor in a child of its
+// own top-level window; that one is the first ancestor carrying
+// WM_PROTOCOLS / WM_STATE (a reparenting WM's frame, further up, has
+// neither). WMs pick the property up even after the window is mapped.
+void setTopLevelIcon(Display* dpy, Window from) {
+    const Atom wmProtocols = XInternAtom(dpy, "WM_PROTOCOLS", False);
+    const Atom wmState = XInternAtom(dpy, "WM_STATE", False);
+    auto hasProp = [&](Window w, Atom a) {
+        Atom type = None;
+        int fmt = 0;
+        unsigned long n = 0, after = 0;
+        unsigned char* data = nullptr;
+        const bool ok = XGetWindowProperty(dpy, w, a, 0, 0, False, AnyPropertyType, &type, &fmt, &n, &after,
+                                           &data) == Success &&
+                        type != None;
+        if (data) XFree(data);
+        return ok;
+    };
+    Window w = from, top = None;
+    for (int depth = 0; w != None && depth < 16 && top == None; ++depth) {
+        if (hasProp(w, wmProtocols) || hasProp(w, wmState)) {
+            top = w;
+            break;
+        }
+        Window root = None, parent = None, *kids = nullptr;
+        unsigned int nk = 0;
+        if (!XQueryTree(dpy, w, &root, &parent, &kids, &nk)) break;
+        if (kids) XFree(kids);
+        if (parent == root) break;
+        w = parent;
+    }
+    if (top == None) return;
+    // format-32 properties are arrays of long on the client side
+    std::vector<long> data(std::begin(kAppIconData), std::end(kAppIconData));
+    XChangeProperty(dpy, top, XInternAtom(dpy, "_NET_WM_ICON", False), XA_CARDINAL, 32, PropModeReplace,
+                    reinterpret_cast<const unsigned char*>(data.data()), (int)data.size());
+    XFlush(dpy);
+}
 
 // X errors on the plugin's own Display connections (one per editor, plus
 // the GLX probe) are counted and ignored: a plugin can't let Xlib's default
@@ -653,6 +694,7 @@ void GuiWindow::threadMain() {
             std::lock_guard<std::mutex> l(cmdMutex_);
             if (pendingParent_) {
                 XReparentWindow(dpy, win, (Window)pendingParent_, 0, 0);
+                if (appIcon_.load()) setTopLevelIcon(dpy, (Window)pendingParent_);
                 pendingParent_ = 0;
             }
             if (hasPendingSize_) {
