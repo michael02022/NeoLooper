@@ -51,7 +51,7 @@ private:
     bool soft_ = false;
     std::atomic<bool> running_{false};
     std::atomic<bool> appIcon_{false};
-    std::atomic<uint32_t> width_{1150}, height_{720};
+    std::atomic<uint32_t> width_{1200}, height_{720};
 
     // command mailbox, host -> GUI thread
     std::mutex cmdMutex_;

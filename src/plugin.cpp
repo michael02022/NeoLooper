@@ -15,7 +15,7 @@
 
 namespace {
 
-constexpr uint32_t kDefaultW = 1150, kDefaultH = 720;
+constexpr uint32_t kDefaultW = 1200, kDefaultH = 720;
 
 struct Plugin {
     clap_plugin_t plug{};

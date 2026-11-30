@@ -457,7 +457,7 @@ if(NEOLOOPER_BUILD_STANDALONE)
     STATICALLY_LINKED_CLAP_ENTRY TRUE
     PLUGIN_ID "com.michael02022.neolooper"
     BUNDLE_VERSION "${PROJECT_VERSION}"
-    WINDOW_SIZE "1150x720"
+    WINDOW_SIZE "1200x720"
     BACKGROUND_COLOR "#0f0f0f"
     # Icons generated from icons/neolooper.png by tools/make_icons.py (Linux
     # sets it on the window itself: src/gui/app_icon_data.hpp).

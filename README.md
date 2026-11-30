@@ -5,17 +5,43 @@ Available on Linux and Windows (macOS is under consideration).
 
 Tested on Reaper (Linux X11 and Windows); feedback is welcome.
 
-On Linux the `.clap` doesn't bundle its runtime libraries (unlike Windows). If needed:
+## Install
+
+Download the zip for your platform from the [Releases](https://github.com/michael02022/NeoLooper/releases) page.
+
+**Linux** (`NeoLooper_<version>_linux_x64.zip`):
+
+* `NeoLooper.clap`: copy it to `~/.clap/`.
+* `NeoLooper.vst3`: copy the folder to `~/.vst3/`.
+* `NeoLooper`: the standalone app, run it directly (no DAW needed). Set up the audio device in **File > Audio Settings...** (PipeWire or JACK).
+
+On Linux these don't bundle their runtime libraries (unlike Windows). If needed:
 
 ```sh
 sudo apt install libsndfile1 librubberband2 libvorbisfile3
 ```
 
+**Windows**: copy `NeoLooper.clap` together with its DLLs to your CLAP folder (e.g. `%LOCALAPPDATA%\Programs\Common\CLAP`).
+
+## What's new in v1.1.0
+
+* VST3 and standalone versions (with an Audio Settings window), besides the CLAP.
+* Process: Autotune (Snaptune), Exciter (M/S Exciter), and a high-shelf in Filter.
+* Loop: new Ensemble, Ensemble (1 band) and Random Phase methods, new Freeze and Rotation options, and a Monitoring volume in every loop window.
+* BPM mode in Pitch and Stretch: go from the sample's tempo to a target tempo.
+* Playback: interpolation choice (None, Linear, Cubic Spline, 16/24 Sinc) and oversampling (x2 by default) for clean high notes.
+* Piano envelope (Hold + Decay, Linear/SF2/SFZ curves).
+* WAV export in 8-bit, A-law and µ-law, besides 16/24-bit and 32-bit float.
+* Sel->Trim, and files are recognized by their content instead of their extension.
+* Playing from the first sample keeps the attack as-is (no fade-in).
+* On remote X sessions without usable OpenGL, the editor is drawn in software.
+* Shorter, clearer texts and tooltips; the editor window is a bit wider.
+
 ![screenshot](docs/screenshot.png)
 
 ## Features
 
-* Record from the DAW or import your sample in WAV, AIFF/AIF, FLAC, OGG and MP3 formats, from 16-bit and 24-bit up to 32-bit float.
+* Record from the DAW or import your sample in WAV, AIFF/AIF, FLAC, OGG and MP3 formats, from 16-bit and 24-bit up to 32-bit float. The format is recognized by the file's content, so a file with the wrong extension still opens.
 * Export WAV as 8-bit, 16-bit or 24-bit PCM, 32-bit float, or 8-bit A-law / µ-law (G.711), with the loop points, root note and tune in the `smpl` chunk.
 * The edited sample is loaded in RAM. No disk is involved.
 * Real-time preview.
