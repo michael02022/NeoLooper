@@ -252,9 +252,8 @@ void AutotuneTool::draw(Document& doc, Engine& eng) {
                     1000.0 * (double)L / src_->sampleRate,
                     (s0_ == 0 && s1_ == src_->frames()) ? " -- whole sample" : " -- selection");
         ImGui::TextWrapped(
-            "Pitch correction by Snaptune (Studio mode: TD-PSOLA, keeps the "
-            "formants). Snaps the pitch to the nearest semitone, or to the "
-            "root note with Use MIDI.");
+            "Snaptune pitch correction (Studio mode, keeps the formants): snaps to "
+            "the nearest semitone, or to the root note with Use MIDI.");
 
         char root[16];
         noteLabel(spec_.rootNote, root, sizeof(root));
@@ -262,9 +261,8 @@ void AutotuneTool::draw(Document& doc, Engine& eng) {
         snprintf(midiLabel, sizeof(midiLabel), "Use MIDI (root note: %s)", root);
         specChanged |= ImGui::Checkbox(midiLabel, &spec_.useMidi);
         ImGui::SetItemTooltip(
-            "Corrects toward the sample's root note (as if that MIDI note were\n"
-            "held: Snaptune's MIDI Target Notes) instead of the nearest semitone.\n"
-            "Any octave of the root note counts; set it with right-click on the piano.");
+            "Corrects toward the root note (any octave) instead of the nearest "
+            "semitone.\nSet the root note with right-click on the piano.");
 
         ImGui::SetNextItemWidth(-90.f);
         specChanged |= ImGui::SliderFloat("Amount", &spec_.amountPct, 0.f, 100.f, "%.0f%%",
@@ -278,9 +276,8 @@ void AutotuneTool::draw(Document& doc, Engine& eng) {
 
         specChanged |= ImGui::Checkbox("Process for low notes", &spec_.lowNotes);
         ImGui::SetItemTooltip(
-            "Processes the sample an octave up and brings the result back\n"
-            "down, so notes below the detector's range (65 Hz, about C2) can be\n"
-            "tuned -- down to ~33 Hz (about C1).");
+            "Processes an octave up and back down, to tune notes below ~65 Hz (C2), "
+            "down to ~33 Hz (C1).");
 
         ImGui::Spacing();
         ImGui::TextColored(ImVec4(0.94f, 0.59f, 0.2f, 1.f), "Detected");
@@ -303,8 +300,8 @@ void AutotuneTool::draw(Document& doc, Engine& eng) {
             }
         }
         ImGui::SetItemTooltip(
-            "The waveform and playback use the corrected version (without\n"
-            "applying anything). Recomputed when a control is released.");
+            "Hear and see the result without applying it. Updates when a control is "
+            "released.");
 
         ImGui::Separator();
         if (ImGui::Button("Apply", ImVec2(120, 0))) {

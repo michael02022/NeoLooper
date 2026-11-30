@@ -1,4 +1,4 @@
-// 16-point sinc interpolator (8 samples on each side), Kaiser window, for
+// N-point sinc interpolator (N/2 samples on each side), Kaiser window, for
 // real-time pitched playback (root note + finetune, or "resample-free"
 // resampling of the sample rate heard through the piano). Much more
 // faithful than cubic interpolation: aliasing/brightness loss when playing
@@ -12,16 +12,19 @@
 #include <cstdint>
 #include <vector>
 
-class SincInterp16 {
+// Taps = 16 (playback default, also the offline resampler's) or 24 (a
+// sharper low-pass, more highs kept and less aliasing, at 1.5x the cost).
+template <int Taps>
+class SincInterp {
 public:
-    static constexpr int kTaps = 16;
-    static constexpr int kHalf = kTaps / 2; // 8 samples on each side
+    static constexpr int kTaps = Taps;
+    static constexpr int kHalf = kTaps / 2; // samples on each side
 
-    SincInterp16() { build(); }
+    SincInterp() { build(); }
 
     // t in [0,1): fraction between floor(pos) and floor(pos)+1. Fills
-    // w[0..15], where w[k] weights the sample at floor(pos) + (k - (kHalf-1)),
-    // i.e. the range floor(pos)-7 .. floor(pos)+8.
+    // w[0..kTaps-1], where w[k] weights the sample at floor(pos) + (k -
+    // (kHalf-1)), i.e. the range floor(pos)-(kHalf-1) .. floor(pos)+kHalf.
     void weights(float t, float w[kTaps]) const {
         for (int k = 0; k < kTaps; ++k) {
             float dist = (float)(k - (kHalf - 1)) - t;
@@ -44,7 +47,8 @@ private:
     }
 
     void build() {
-        const double beta = 8.0; // sidelobe attenuation suited to 16 taps
+        // sidelobe attenuation suited to the length (16 taps: 8, as before)
+        const double beta = kTaps >= 24 ? 9.0 : 8.0;
         const int n = kHalf * kOversample + 2;
         table_.resize((size_t)n);
         const double i0b = besselI0(beta);
@@ -70,3 +74,6 @@ private:
         return table_[(size_t)i] + (table_[(size_t)i + 1] - table_[(size_t)i]) * frac;
     }
 };
+
+using SincInterp16 = SincInterp<16>;
+using SincInterp24 = SincInterp<24>;

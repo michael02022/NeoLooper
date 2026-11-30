@@ -35,24 +35,16 @@ int64_t PingPongClassic::preLen() const {
 bool PingPongClassic::drawParams() {
     bool ch = false;
     ImGui::TextWrapped(
-        "The historically-accurate construction: ONE shared R (a raw, "
-        "mirrored copy of a stretch of normal's own head), split -- never "
-        "duplicated -- between the attack and the loop start itself, plus "
-        "the normal<->reversed junction. The loop's own backward pass is "
-        "then a MECHANICAL mirror of the finished loop content, not a "
-        "separate blend -- exact continuity at the wrap, not approximate. "
-        "Loop start and loop end never move.");
+        "Classic construction: a mirrored copy of the loop's head blends into "
+        "both the attack and the loop start; the backward pass mirrors the "
+        "finished loop exactly. Markers don't move.");
 
     ImGui::TextUnformatted("Attack + loop-start crossfades (share one R, split in half)");
     ch |= ImGui::SliderFloat("Crossfade##j", &pctJunction_, 0.f, 100.f,
                              "%.2f%%", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "R = a raw mirrored copy of normal[0,2h). Its FIRST half fades the "
-        "attack's own tail toward it (before loop start); its SECOND half "
-        "-- which ends exactly on normal[0] -- fades normal's own head "
-        "toward it (right after loop start), a separate operation. The two "
-        "halves are adjacent samples of R, so the seam at loop start stays "
-        "natural. Also sizes the normal<->reversed junction crossfade.");
+        "Length of the mirrored copy: half blends the attack's tail, half the "
+        "loop's head. Also sizes the forward/reverse junction crossfade.");
     ch |= ImGui::SliderFloat("Curve##j", &shapeJunction_, 0.f, 1.f,
                              "equal gain < %.2f > equal power",
                              ImGuiSliderFlags_AlwaysClamp);
@@ -60,13 +52,8 @@ bool PingPongClassic::drawParams() {
     ImGui::Spacing();
     ch |= ImGui::Checkbox("Keep original loop bounds (native ping-pong)", &nativePingPongEnd_);
     ImGui::SetItemTooltip(
-        "For samplers with their own ping-pong/alternating loop type: "
-        "loop end sits at the exact MIDDLE of the junction crossfade "
-        "(where normal meets reversed), mirroring loop start's own "
-        "position at the middle of R's blend -- instead of the very end "
-        "of the mirrored (backward-pass) construction. The hardware "
-        "supplies the reverse pass itself; the full construction stays in "
-        "the file as a reference of the complete cycle.");
+        "For samplers with their own ping-pong loop: loop end goes to the middle "
+        "of the forward/reverse junction, and the sampler plays the reverse pass.");
 
     const int64_t x1 = junctionLen();
     const int64_t h = attackLen();

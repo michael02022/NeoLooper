@@ -15,6 +15,7 @@ protected:
     double lengthFactor() const override {
         return preserveDuration_ ? 1.0 : 1.0 / pitchdsp::ratio(spec_);
     }
+    bool keepsDuration() const override { return preserveDuration_; }
     std::vector<std::vector<float>> render(const AudioData& src, int64_t s0, int64_t s1) override;
 
 private:

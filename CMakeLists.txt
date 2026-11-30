@@ -296,6 +296,7 @@ add_library(neolooper_objs OBJECT
   src/procmods/amplitude.cpp
   src/procmods/amplitude_dsp.cpp
   src/procmods/pitch_dsp.cpp
+  src/procmods/bpm_ui.cpp
   src/procmods/pitch_method.cpp
   src/procmods/pitch_builtin.cpp
   src/procmods/pitch_signalsmith_dsp.cpp

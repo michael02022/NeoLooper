@@ -52,8 +52,8 @@ bool PingPongCrossfadeInside::drawParams() {
                 1000.0 * (double)(total - x2) / src_->sampleRate);
     if (x2 > 0)
         ImGui::TextDisabled(
-            "The loop start advances %lld samples (that head then plays "
-            "once, as an attack); the end of the doubled loop doesn't move.",
+            "Loop start moves %lld samples later (that part plays once as attack); "
+            "loop end stays.",
             (long long)x2);
     return ch;
 }

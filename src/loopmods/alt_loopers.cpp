@@ -31,10 +31,8 @@ bool AltLoopModule::drawParams() {
         changed |= ImGui::SliderFloat("Tune", &tuneCents_, -99.f, 99.f, "%.1f cents",
                                       ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip(
-            "The loop is built from whole cycles of the document's root note; "
-            "this fine-tunes that pitch. Starts calibrated to the document's "
-            "tuning (sign inverted: the content is mistuned the opposite way "
-            "from the correction that parameter applies).");
+            "Fine-tunes the pitch the loop's cycles are built on. Starts matched to "
+            "the document's Tune.");
     }
 
     ImGui::Separator();
@@ -43,17 +41,15 @@ bool AltLoopModule::drawParams() {
         changed |= ImGui::SliderInt("Seed", &seed_, -1, kMaxSeed, "%d",
                                     ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip(
-            "-1 = new random phases on every render; any other value = "
-            "reproducible. Middle-click to type the exact value.");
+            "-1 = random on every render; any other value is reproducible. "
+            "Middle-click to type the exact value.");
     }
 
     changed |= ImGui::SliderFloat("Loop gain", &loopGainDb_, -24.f, 24.f, "%+.1f dB",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "Level of the loop, set by you: dB over the automatic level (0 dB = "
-        "the loop region's RMS). Only the loop changes -- the real attack "
-        "keeps its level and the crossfade blends into the new one. "
-        "Middle-click to type the exact value.");
+        "Loop level in dB over its automatic level (the region's RMS). The "
+        "attack keeps its level. Middle-click to type the exact value.");
 
     ImGui::Separator();
     changed |= ImGui::SliderFloat("Crossfade", &xfadeMs_, 0.f, 500.f, "%.1f ms",
@@ -98,9 +94,8 @@ bool AltLoopModule::drawParams() {
                                20.0 * std::log10((double)r.peak));
     }
     ImGui::TextDisabled(
-        "Replaces the marked loop with the rebuilt one; the crossfade blends "
-        "the real attack (before the loop) into its start, already audible "
-        "in the preview. Printed into the document when you press Apply.");
+        "Replaces the marked loop with the rebuilt one, crossfaded from the "
+        "attack.");
     return changed;
 }
 
@@ -143,10 +138,8 @@ bool EnsembleLoop::drawMethodParams() {
     static const char* kShapes[] = {"Gaussian", "Flat", "Voices"};
     changed |= ImGui::Combo("Shape", &shape_, kShapes, 3);
     ImGui::SetItemTooltip(
-        "How each harmonic's energy is spread around it. Gaussian: a soft "
-        "bell (the original Synthesis). Flat: an even band of the same "
-        "width, a denser, flatter chorus. Voices: N discrete copies "
-        "detuned in cents, a true unison (supersaw-like).");
+        "How each harmonic's energy spreads. Gaussian: a soft bell. Flat: an "
+        "even band. Voices: N detuned copies (unison, supersaw-like).");
     // Same two bands (Low/High frequency, crossfaded in log frequency) for
     // every shape: the width for Gaussian/Flat, the detune for Voices --
     // or, in the 1-band variant, one value for the whole spectrum.
@@ -158,20 +151,15 @@ bool EnsembleLoop::drawMethodParams() {
             changed |= ImGui::SliderFloat("Detune", &detune_, 0.f, 100.f, "+-%.1f cents",
                                           ImGuiSliderFlags_AlwaysClamp);
             ImGui::SetItemTooltip(
-                "Spread of the voices over the whole spectrum, evenly from "
-                "-detune to +detune cents (like real detuned oscillators, the "
-                "offset in Hz grows with the harmonic). Detune finer than the "
-                "loop can resolve (one FFT bin = pitch / cycles in the loop) "
-                "blends into the center: longer loops allow subtler detune. "
+                "Voice spread, from -detune to +detune cents. Detune finer than the loop "
+                "can resolve blends into the center (longer loops allow subtler detune). "
                 "Middle-click to type the exact value.");
         } else {
             changed |= ImGui::SliderFloat("Width", &width_, 0.f, 1000.f, "%.1f",
                                           ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
             ImGui::SetItemTooltip(
-                "Bandwidth of every harmonic, in thousandths of the harmonic "
-                "spacing: 0 = pure harmonics, higher = a wider, chorused/ensemble "
-                "sustain. The same over the whole spectrum (Ensemble has a low "
-                "and a high band). Middle-click to type the exact value.");
+                "Width of every harmonic (thousandths of the harmonic spacing): 0 = "
+                "pure, higher = wider, chorused. Middle-click to type the exact value.");
         }
     } else {
         changed |= ImGui::SliderFloat("Low frequency", &lowFreq_, 20.f, 20000.f, "%.0f Hz",
@@ -180,21 +168,15 @@ bool EnsembleLoop::drawMethodParams() {
             changed |= ImGui::SliderFloat("Low detune", &lowDetune_, 0.f, 100.f, "+-%.1f cents",
                                           ImGuiSliderFlags_AlwaysClamp);
             ImGui::SetItemTooltip(
-                "Spread of the voices at and below Low frequency, evenly from "
-                "-detune to +detune cents (like real detuned oscillators, the "
-                "offset in Hz grows with the harmonic). Crossfaded (log frequency) "
-                "up to High detune. Detune finer than the loop can resolve (one "
-                "FFT bin = pitch / cycles in the loop) blends into the center: "
-                "longer loops allow subtler detune. Middle-click to type the exact "
-                "value.");
+                "Voice spread at and below Low frequency (-/+ cents), crossfaded up to "
+                "High detune. Detune finer than the loop can resolve blends into the "
+                "center. Middle-click to type the exact value.");
         } else {
             changed |= ImGui::SliderFloat("Low width", &lowWidth_, 0.f, 1000.f, "%.1f",
                                           ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
             ImGui::SetItemTooltip(
-                "Bandwidth of each harmonic at and below Low frequency, in "
-                "thousandths of the harmonic spacing: 0 = pure harmonics, higher = "
-                "a wider, chorused/ensemble sustain. Interpolated (log frequency) "
-                "up to High width.");
+                "Harmonic width at and below Low frequency (thousandths of the spacing), "
+                "crossfaded up to High width.");
         }
         changed |= ImGui::SliderFloat("High frequency", &highFreq_, 20.f, 20000.f, "%.0f Hz",
                                       ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
@@ -210,12 +192,8 @@ bool EnsembleLoop::drawMethodParams() {
         static const char* kBandCurves[] = {"Curve", "Bipolar"};
         changed |= ImGui::Combo("Band crossfade", &bandCurve_, kBandCurves, 2);
         ImGui::SetItemTooltip(
-            "Shape of the crossfade between the low and the high band (see the "
-            "curve below). Curve: one bend -- right = convex (it changes soon "
-            "after Low frequency), left = concave/exponential (it changes late, "
-            "near High frequency). Bipolar: an S -- right = gentle near both "
-            "bands and steep in the middle, left = steep near both bands with a "
-            "plateau halfway. Bend 0 = linear (a straight line on the octave axis).");
+            "Crossfade shape between the bands. Curve: right = changes early, left = "
+            "changes late. Bipolar: an S shape. 0 = linear.");
         changed |= ImGui::SliderFloat("Bend", &bandBend_, -1.f, 1.f, "%+.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("Curvature of the band crossfade, 0 = linear. Middle-click to type "
                               "the exact value.");
@@ -225,17 +203,13 @@ bool EnsembleLoop::drawMethodParams() {
                                   inharmonicity_ > 0.f ? "%.5f" : "off",
                                   ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
     ImGui::SetItemTooltip(
-        "Stretches the upper harmonics like a stiff string: harmonic h moves "
-        "to h*f0*sqrt(1+B*h^2) (the fundamental stays in tune). ~0.0001-0.001 "
-        "= piano-like, more = bell/metallic. Middle-click to type the exact "
-        "value.");
+        "Stretches the upper harmonics like a stiff string. ~0.0001-0.001 = "
+        "piano-like, more = bell/metallic. Middle-click to type the exact value.");
     changed |= ImGui::SliderFloat("Noise floor", &floorPct_, 0.f, 200.f, "%.0f%%",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "The sample's own noise between the harmonics (breath, bow, hiss), "
-        "with its real color: 100%% = as loud as in the sample, 0%% = pure "
-        "harmonics. The harmonics never include it, so it's only heard "
-        "through this control.");
+        "The sample's own noise between the harmonics (breath, hiss): 100%% = as "
+        "in the sample, 0%% = pure harmonics.");
     ImGui::TextDisabled("Needs at least 10 cycles in the loop.");
     return changed;
 }
@@ -378,10 +352,8 @@ void EnsembleLoop::drawBandCurve() const {
         }
     }
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-    ImGui::TextWrapped(voices ? "Detune of each harmonic's voices (ticks = the loop's "
-                                "harmonics), on an octave axis. Hover to read it."
-                              : "Width of each harmonic (ticks = the loop's harmonics), on an "
-                                "octave axis. Hover to read it.");
+    ImGui::TextWrapped(voices ? "Each harmonic's detune (ticks = harmonics). Hover to read it."
+                              : "Each harmonic's width (ticks = harmonics). Hover to read it.");
     ImGui::PopStyleColor();
 }
 
@@ -413,40 +385,32 @@ bool RandomPhaseLoop::drawMethodParams() {
     changed |= ImGui::SliderFloat("Window", &windowPct_, 0.f, 100.f, "%.0f%%",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "Analysis window taper (Tukey): 0%% = rectangular, 100%% = Hann. "
-        "Scaled by Amount (at low amounts the region's time structure "
-        "survives, and a taper would be heard as a fade in the loop).");
+        "Analysis window taper: 0%% = rectangular, 100%% = Hann (scaled by "
+        "Amount).");
     changed |= ImGui::Checkbox("Integer cycles", &integerCycles_);
     ImGui::SetItemTooltip(
-        "On: the loop is a whole number of cycles of the pitch (cleaner "
-        "harmonics). Off: the loop keeps the marked region's exact length "
-        "and no pitch is needed (noise, ambiences, inharmonic sounds).");
+        "On: whole cycles of the pitch (cleaner harmonics). Off: keeps the "
+        "region's exact length, no pitch needed (noise, ambiences).");
     changed |= ImGui::SliderFloat("Amount", &randomPct_, 0.f, 100.f, "%.0f%%",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "How much of each frequency's phase is randomized. 100%% = fully "
-        "random: a stationary, seamless texture. Lower keeps part of the "
-        "region's own movement (attacks, vibrato) and smears it less; 0%% = "
-        "the region as-is (its loop point may click).");
+        "How much of the phase is randomized. 100%% = a stationary, seamless "
+        "texture; lower keeps more of the region's movement; 0%% = as-is.");
     const bool stereo = src_ && src_->channels() >= 2;
     ImGui::BeginDisabled(!stereo);
     changed |= ImGui::Checkbox("Stereo decorrelation", &decorrelate_);
     ImGui::EndDisabled();
     ImGui::SetItemTooltip(
-        stereo ? "Independent random phases per channel instead of one shared "
-                 "offset: wider stereo, and a mono source copied to both "
-                 "channels becomes pseudo-stereo. Off keeps the original "
-                 "stereo image."
+        stereo ? "Separate random phases per channel: wider stereo, pseudo-stereo from "
+                 "mono. Off keeps the stereo image."
                : "Needs a stereo sample.");
     changed |= ImGui::SliderFloat("Smoothing", &smoothHz_, 0.f, 500.f,
                                   smoothHz_ > 0.f ? "%.1f Hz" : "off",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "Smooths the frozen spectrum over this bandwidth (like averaging "
-        "several shorter FFTs): noise and ambiences lose the spiky, "
-        "\"metallic\" color a single long analysis gives them. On pitched "
-        "sounds keep it well below the fundamental, or the harmonics blur "
-        "into noise. Middle-click to type the exact value.");
+        "Averages the frozen spectrum over this bandwidth: removes the metallic "
+        "color on noise. Keep it well below the fundamental on pitched sounds. "
+        "Middle-click to type the exact value.");
     return changed;
 }
 

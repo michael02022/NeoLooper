@@ -8,29 +8,22 @@
 bool FreezeStretch::drawParams() {
     bool changed = false;
     ImGui::TextWrapped(
-        "Ambiance effect: freezes a short grain of audio at Position "
-        "(via Signalsmith Stretch pinned at its most extreme setting) "
-        "and generates an evolving texture from it, discarding the "
-        "original attack. Classic Crossfade (Inside) blends the result's "
-        "own tail into its own head as a final step, so it's ready to "
-        "loop on its own.");
+        "Ambiance: freezes a short grain at Position into an evolving texture "
+        "(Signalsmith Stretch), then blends its tail into its head so it loops.");
 
     changed |= ImGui::SliderFloat("Position", &positionPct_, 0.f, 100.f, "%.1f%%",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "Where in the document the ambiance grain is taken from: 0%% = "
-        "start, 100%% = end.");
+        "Where the grain is taken from: 0%% = start, 100%% = end.");
     changed |= ImGui::SliderFloat("Duration", &durationSec_, 0.5f, 60.f, "%.1f s",
                                   ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
     ImGui::SetItemTooltip(
-        "How much of the (otherwise unbounded) frozen effect to render "
-        "and keep -- this only cuts the render short, it doesn't change "
-        "how frozen it sounds. Middle-click to type the exact value.");
+        "How much of the frozen texture to render (doesn't change its sound). "
+        "Middle-click to type the exact value.");
 
     ImGui::Separator();
     ImGui::TextDisabled(
-        "Last step: Classic Crossfade (Inside), blending the generated "
-        "chunk's own tail into its own head.");
+        "Last step: Classic Crossfade (Inside).");
     changed |= ImGui::SliderFloat("Crossfade", &ccPct_, 0.f, 100.f, "%.2f%%",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip("Middle-click to type the exact value");

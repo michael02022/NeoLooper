@@ -5,6 +5,8 @@
 
 #include "imgui.h"
 
+#include "bpm_ui.hpp"
+
 void PitchMethod::open(AudioDataPtr src, int64_t s0, int64_t s1) {
     src_ = std::move(src);
     s0_ = s0;
@@ -68,54 +70,77 @@ void PitchMethod::draw(Document& doc, Engine& eng) {
     bool specChanged = false;
 
     bool keep = true;
-    ImGui::SetNextWindowSize(ImVec2(540, 0), ImGuiCond_FirstUseEver);
+    // When the contents change height (BPM mode, per-method options adding
+    // or removing lines) the height re-fits them once, keeping the width;
+    // otherwise the window stays freely resizable.
+    if (refit_) ImGui::SetNextWindowSize(ImVec2(winW_, 0.f));
+    else ImGui::SetNextWindowSize(ImVec2(540, 0), ImGuiCond_FirstUseEver);
+    refit_ = false;
     if (ImGui::Begin(name(), &keep, ImGuiWindowFlags_NoCollapse)) {
+        winW_ = ImGui::GetWindowWidth();
         const int64_t L = s1_ - s0_;
         ImGui::Text("Region: %lld samples (%.1f ms)%s", (long long)L,
                     1000.0 * (double)L / src_->sampleRate,
                     (s0_ == 0 && s1_ == src_->frames()) ? " -- whole sample" : " -- selection");
         ImGui::TextWrapped(
-            "Transposes the audio, baking a real pitch change into it "
-            "(unlike Tune, a live varispeed parameter).");
+            "Bakes a real pitch change into the audio (Tune only changes playback).");
 
         {
-            // Whole semitones only: fine (fractional-semitone) adjustment
-            // is what the Cents slider below is for, no need to duplicate
-            // it here.
-            int semitones = (int)std::lround(spec_.semitones);
-            if (ImGui::SliderInt("Semitones", &semitones, -24, 24, "%d",
-                                 ImGuiSliderFlags_AlwaysClamp)) {
-                spec_.semitones = (float)semitones;
-                specChanged = true;
-            }
+            int mode = bpmMode_ ? 1 : 0;
+            bool modeChanged = ImGui::RadioButton("Semitones##mode", &mode, 0);
+            ImGui::SetItemTooltip("Shift by semitones and cents.");
+            ImGui::SameLine();
+            modeChanged |= ImGui::RadioButton("BPM##mode", &mode, 1);
             ImGui::SetItemTooltip(
-                "Whole semitones; use Cents below for fine adjustment. "
-                "Middle-click to type the exact value. +-24 = +-2 octaves.");
-        }
-        {
-            // Whole cents only, same reasoning as Semitones above -- and
-            // consistent with the document's own Tune slider (editor_ui.cpp),
-            // which is likewise integer-stepped.
-            int cents = (int)std::lround(spec_.cents);
-            if (ImGui::SliderInt("Cents", &cents, -99, 99, "%d", ImGuiSliderFlags_AlwaysClamp)) {
-                spec_.cents = (float)cents;
+                "Shift from the sample's tempo to a target tempo: the pitch moves by the "
+                "same ratio.");
+            if (modeChanged && (mode == 1) != bpmMode_) {
+                bpmMode_ = mode == 1;
+                if (bpmMode_) manual_ = spec_;
+                else spec_ = manual_;
                 specChanged = true;
             }
-            ImGui::SetItemTooltip("Middle-click to type the exact value.");
         }
 
-        const float tuneNow = doc.tuneCents();
-        if (tuneNow != 0.f) {
-            if (ImGui::Button("Take current Tune")) {
-                spec_.cents = std::clamp(tuneNow, -99.f, 99.f);
-                specChanged = true;
+        if (bpmMode_) {
+            specChanged |= drawBpm();
+        } else {
+            {
+                // Whole semitones only: fine (fractional-semitone) adjustment
+                // is what the Cents slider below is for, no need to duplicate
+                // it here.
+                int semitones = (int)std::lround(spec_.semitones);
+                if (ImGui::SliderInt("Semitones", &semitones, -24, 24, "%d",
+                                     ImGuiSliderFlags_AlwaysClamp)) {
+                    spec_.semitones = (float)semitones;
+                    specChanged = true;
+                }
+                ImGui::SetItemTooltip(
+                    "+-24 = +-2 octaves; fine-tune with Cents. Middle-click to type the "
+                    "exact value.");
             }
-            ImGui::SetItemTooltip(
-                "Copies the document's live Tune (%.0f cents) into Cents, "
-                "so you can print what you're currently hearing into real "
-                "audio and reset Tune to 0 afterward with 'Apply and reset "
-                "tune value'.",
-                tuneNow);
+            {
+                // Whole cents only, same reasoning as Semitones above -- and
+                // consistent with the document's own Tune slider (editor_ui.cpp),
+                // which is likewise integer-stepped.
+                int cents = (int)std::lround(spec_.cents);
+                if (ImGui::SliderInt("Cents", &cents, -99, 99, "%d", ImGuiSliderFlags_AlwaysClamp)) {
+                    spec_.cents = (float)cents;
+                    specChanged = true;
+                }
+                ImGui::SetItemTooltip("Middle-click to type the exact value.");
+            }
+
+            const float tuneNow = doc.tuneCents();
+            if (tuneNow != 0.f) {
+                if (ImGui::Button("Take current Tune")) {
+                    spec_.cents = std::clamp(tuneNow, -99.f, 99.f);
+                    specChanged = true;
+                }
+                ImGui::SetItemTooltip(
+                    "Copies the live Tune (%.0f cents) into Cents.",
+                    tuneNow);
+            }
         }
 
         ImGui::Separator();
@@ -130,11 +155,8 @@ void PitchMethod::draw(Document& doc, Engine& eng) {
             }
         }
         ImGui::SetItemTooltip(
-            "The waveform and playback use the pitch-shifted version of "
-            "the document (without applying anything): loop markers, "
-            "selection and envelopes keep working as usual. Recomputed "
-            "when a control is released or paused, not on every pixel of "
-            "a drag.");
+            "Hear and see the result without applying it. Updates when a control is "
+            "released.");
 
         const double r = pitchdsp::ratio(spec_);
         const int64_t newLen = (int64_t)std::llround((double)L * lengthFactor());
@@ -164,7 +186,36 @@ void PitchMethod::draw(Document& doc, Engine& eng) {
         if (previewOn_ && prevDirty_ &&
             (ImGui::GetTime() - lastEditT_ > 0.12 || !ImGui::IsAnyItemActive()))
             rebuildPreview(eng);
+
+        const float contentH = ImGui::GetCursorPosY();
+        if (contentH_ > 0.f && std::fabs(contentH - contentH_) > 0.5f) refit_ = true;
+        contentH_ = contentH;
     }
     ImGui::End();
     if (!keep) close(eng);
+}
+
+bool PitchMethod::drawBpm() {
+    const bool changed = bpmui::drawInputs(&srcBpm_, &dstBpm_);
+
+    spec_ = pitchdsp::specForBpm(srcBpm_, dstBpm_);
+    const double semis = pitchdsp::bpmSemitones(srcBpm_, dstBpm_);
+    ImGui::TextDisabled("Shift: %+.2f semitones", (double)spec_.semitones);
+    if (std::fabs(semis) > 24.0 + 1e-9)
+        ImGui::TextColored(ImVec4(0.94f, 0.71f, 0.24f, 1.f),
+                           "Limited to +-24 semitones (x0.25 .. x4): it would be %+.2f.", semis);
+    const double reached = (double)srcBpm_ * pitchdsp::ratio(spec_);
+    if (keepsDuration()) {
+        // Duration-preserving: only the pitch moves, the tempo doesn't.
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.94f, 0.71f, 0.24f, 1.f));
+        ImGui::TextWrapped(
+            "Keeps the duration: the tempo stays at %.2f BPM, only the pitch changes "
+            "(as at %.2f BPM). For tempo, use Pitch (built-in) without Preserve "
+            "duration.",
+            (double)srcBpm_, reached);
+        ImGui::PopStyleColor();
+    } else {
+        ImGui::TextDisabled("The region will play at %.2f BPM.", reached);
+    }
+    return changed;
 }

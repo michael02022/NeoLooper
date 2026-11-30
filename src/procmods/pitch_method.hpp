@@ -51,6 +51,9 @@ protected:
     // for the "region becomes N samples" readout before rendering.
     // Duration-preserving methods (e.g. Signalsmith) always return 1.0.
     virtual double lengthFactor() const = 0;
+    // True when the method never changes the region's duration (whatever
+    // the shift): then BPM mode can only change the pitch, not the tempo.
+    virtual bool keepsDuration() const { return true; }
     // Pitch-shifts src[s0,s1) per channel using the current params. Empty
     // = failed gracefully (bad range, engine error, region too short for
     // this method's minimum window, etc.).
@@ -59,6 +62,19 @@ protected:
     AudioDataPtr src_; // snapshot of the full document when opened
     int64_t s0_ = 0, s1_ = 0;
     pitchdsp::PitchSpec spec_; // semitones/cents, shared by every method
+                               // (in BPM mode: derived from the two BPMs)
+
+private:
+    // BPM mode: the shift comes from an original and a target tempo
+    // instead of the Semitones/Cents sliders (whose values are kept in
+    // manual_ meanwhile and come back when switching to Semitones).
+    float winW_ = 540.f;    // window width, kept when the height re-fits
+    float contentH_ = 0.f;  // contents' height last frame
+    bool refit_ = false;    // re-fit the height next frame
+    bool bpmMode_ = false;
+    float srcBpm_ = 120.f, dstBpm_ = 120.f;
+    pitchdsp::PitchSpec manual_;
+    bool drawBpm(); // returns true if something changed
 
 private:
     void rebuildPreview(Engine& eng);

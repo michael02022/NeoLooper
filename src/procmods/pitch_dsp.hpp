@@ -26,11 +26,13 @@
 // this simple technique, not a bug.
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <vector>
 
 #include "../audio_data.hpp"
+#include "bpm.hpp"
 
 namespace pitchdsp {
 
@@ -42,6 +44,19 @@ struct PitchSpec {
 // Playback-rate multiplier for the requested shift (>1 = higher pitch).
 inline double ratio(const PitchSpec& spec) {
     return std::pow(2.0, ((double)spec.semitones + (double)spec.cents / 100.0) / 12.0);
+}
+
+// BPM mode (Pitch windows, see bpm.hpp): the shift that takes material at
+// fromBpm to toBpm by varispeed -- ratio toBpm/fromBpm, so a plain resample
+// (built-in without "preserve duration") plays the region exactly at
+// toBpm. Limited to the Semitones slider's +-24 (x0.25 .. x4).
+inline double bpmSemitones(double fromBpm, double toBpm) {
+    return 12.0 * std::log2(bpm::ratio(fromBpm, toBpm));
+}
+inline PitchSpec specForBpm(double fromBpm, double toBpm) {
+    PitchSpec s;
+    s.semitones = (float)std::clamp(bpmSemitones(fromBpm, toBpm), -24.0, 24.0);
+    return s;
 }
 
 // Pitch-shifts src[s0,s1), per channel (all channels always come out the

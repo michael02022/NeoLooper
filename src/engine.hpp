@@ -10,6 +10,7 @@
 
 #include "envelope.hpp"
 #include "shared.hpp"
+#include "playback_oversampler.hpp"
 #include "sinc_interp.hpp"
 
 using EnvelopesPtr = std::shared_ptr<const Envelopes>;
@@ -152,6 +153,10 @@ private:
     // Table built on the main thread (Engine's constructor, never on the
     // audio thread): the RT thread only does lookups.
     SincInterp16 sinc_;
+    SincInterp24 sinc24_;
+    // Oversampled playback (params.playbackOversample > 1): decimator state.
+    PlaybackOversampler os_;
+    int osFactor_ = 1; // factor in use (a change resets os_)
     // The 16-tap kernel spans 8 samples on each side of the position. If
     // those neighboring samples fall outside [ls, le) they wrap around the
     // loop (instead of reading audio outside the loop, or silence if

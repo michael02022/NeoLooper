@@ -84,10 +84,8 @@ void FilterTool::draw(Document& doc, Engine& eng) {
                     1000.0 * (double)L / src_->sampleRate,
                     (s0_ == 0 && s1_ == src_->frames()) ? " -- whole sample" : " -- selection");
         ImGui::TextWrapped(
-            "Resonant high-pass + high-shelf (boosts or cuts everything above its "
-            "frequency). The background is "
-            "a STATIC analysis of this region's real spectrum (not updated "
-            "live); the bright line is the current filter's response.");
+            "Resonant high-pass + high-shelf. Background: this region's spectrum; "
+            "bright line: the filter's response.");
         if (ImGui::Checkbox("Preview", &previewOn_)) {
             if (previewOn_) {
                 prevDirty_ = true;
@@ -97,10 +95,8 @@ void FilterTool::draw(Document& doc, Engine& eng) {
             }
         }
         ImGui::SetItemTooltip(
-            "The waveform and playback use the document's filtered version "
-            "(without applying anything): loop markers, selection and "
-            "envelopes keep working as usual. Recomputed when a control is "
-            "released or paused, not on every pixel of a drag.");
+            "Hear and see the result without applying it. Updates when a control is "
+            "released.");
 
         static const char* kSizeLabels[] = {"512", "1024", "2048", "4096", "8192"};
         ImGui::SetNextItemWidth(120);
@@ -110,8 +106,7 @@ void FilterTool::draw(Document& doc, Engine& eng) {
         ImGui::SliderFloat("Range (dB)", &dbFloor_, -100.f, -20.f, "%.0f dB",
                            ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip(
-            "Vertical zoom of the background spectrum -- purely visual, "
-            "doesn't change the analysis or the filter.");
+            "Vertical zoom of the background spectrum (visual only).");
 
         if (bgDirty_) {
             rebuildSpectrum();
@@ -271,9 +266,8 @@ void FilterTool::draw(Document& doc, Engine& eng) {
                 specChanged |= ImGui::SliderFloat("##q", &spec_.hpQ, 0.3f, 20.f, "%.2f",
                                                   ImGuiSliderFlags_AlwaysClamp);
                 ImGui::SetItemTooltip(
-                    "0.71 = no resonance (Butterworth); higher = resonant "
-                    "peak at the cutoff. Q applies only to the first stage; "
-                    "the rest only add slope.");
+                    "0.71 = no resonance; higher = a resonant peak at the cutoff (first "
+                    "stage only).");
                 ImGui::PopID();
 
                 // --- High-shelf ---
@@ -289,16 +283,14 @@ void FilterTool::draw(Document& doc, Engine& eng) {
                     ImGui::SliderFloat("##freq", &spec_.bandFreq, 20.f, 20000.f, "%.0f Hz",
                                        ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
                 ImGui::SetItemTooltip(
-                    "Midpoint of the transition (half the gain): everything "
-                    "above it gets the full gain.");
+                    "Midpoint of the transition: everything above it gets the full gain.");
                 ImGui::TableNextColumn();
                 ImGui::SetNextItemWidth(-1);
                 specChanged |= ImGui::SliderFloat("##gain", &spec_.bandGainDb, -24.f, 24.f,
                                                   "%+.1f dB", ImGuiSliderFlags_AlwaysClamp);
                 ImGui::SetItemTooltip(
-                    "Gain above the frequency: positive boosts (e.g. brightness "
-                    "in the highs), negative cuts. Middle-click to type the "
-                    "exact value.");
+                    "Gain above the frequency: positive boosts, negative cuts. Middle-click "
+                    "to type the exact value.");
                 ImGui::TableNextColumn();
                 ImGui::SetNextItemWidth(-1);
                 specChanged |= ImGui::SliderFloat("##q", &spec_.bandQ, 0.3f, 4.f, "%.2f",
@@ -309,10 +301,9 @@ void FilterTool::draw(Document& doc, Engine& eng) {
                     specChanged = true;
                 }
                 ImGui::SetItemTooltip(
-                    "Shape of the transition: 0.71 = the steepest without "
-                    "overshoot, lower = gentler and wider, higher = a dip "
-                    "before and a bump after the frequency. Right-click "
-                    "resets to 0.71.");
+                    "Transition shape: 0.71 = steepest without overshoot, lower = gentler, "
+                    "higher = a dip and a bump around the frequency. Right-click resets to "
+                    "0.71.");
                 ImGui::PopID();
                 ImGui::EndTable();
             }

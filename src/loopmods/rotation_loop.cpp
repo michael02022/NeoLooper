@@ -29,11 +29,8 @@ bool RotationLoop::drawParams() {
     // Pre-rotation step first: it's what happens first to the loop.
     changed |= ImGui::Checkbox("Make seamless first (Crossfade inside)", &useCcInside_);
     ImGui::SetItemTooltip(
-        "Optional first step: Classic Crossfade (Inside) over the marked loop "
-        "-- blends its own tail into its own head, so the loop being rotated "
-        "(and the result) wraps seamlessly. Off: the loop is rotated as marked, "
-        "so it must already be seamless -- rotating a loop that clicks at its "
-        "wrap spreads that click into one per layer.");
+        "First blends the loop's tail into its head so it wraps seamlessly. Off: "
+        "the loop must already be seamless (each layer would repeat its click).");
     ImGui::BeginDisabled(!useCcInside_);
     changed |= ImGui::SliderFloat("Crossfade (inside)", &ccPct_, 0.f, 100.f, "%.2f%%",
                                   ImGuiSliderFlags_AlwaysClamp);
@@ -46,15 +43,13 @@ bool RotationLoop::drawParams() {
     changed |= ImGui::SliderInt("Quality (layers)", &nLayers_, 2, 100, "%d",
                                 ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "Number of rotated copies of the loop summed together; more layers "
-        "= denser timbre (unison/supersaw style). The level is matched "
-        "exactly to the loop's own (per channel, DC kept), whatever the "
-        "seed or the number of layers.");
+        "Rotated copies summed together: more = denser (unison/supersaw). Level "
+        "matched to the loop's.");
     changed |= ImGui::SliderInt("Seed", &seed_, -1, kMaxSeed, "%d",
                                 ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "-1 = random rotation offsets on every render; any other value = "
-        "reproducible. Middle-click to type the exact value.");
+        "-1 = random on every render; any other value is reproducible. "
+        "Middle-click to type the exact value.");
 
     ImGui::Separator();
     changed |= ImGui::SliderFloat("Crossfade", &xfadeMs_, 0.f, 300.f, "%.1f ms",
@@ -68,10 +63,8 @@ bool RotationLoop::drawParams() {
     changed |= ImGui::Checkbox("Align channels separately", &alignPerChannel_);
     ImGui::EndDisabled();
     ImGui::SetItemTooltip(
-        stereo ? "Off: one rotation for both channels, chosen to match the "
-                 "attack on both -- keeps the stereo image intact. On: each "
-                 "channel is aligned with its own attack (can fit each side "
-                 "better, but may shift L against R)."
+        stereo ? "Off: one rotation for both channels (keeps the stereo image). On: each "
+                 "channel aligned to its own attack (may shift L against R)."
                : "Needs a stereo sample.");
 
 
@@ -99,10 +92,7 @@ bool RotationLoop::drawParams() {
                            "peak; normalize before exporting to 16/24-bit",
                            20.0 * std::log10((double)lastPeak_));
     ImGui::TextDisabled(
-        "Reorders the marked loop into rotated layers (without synthesizing "
-        "anything new). With 'Make seamless first' the result is seamless "
-        "without any further blend; without it the marked loop must already "
-        "be seamless.");
+        "Reorders the loop into rotated layers (nothing is synthesized).");
 
     return changed;
 }

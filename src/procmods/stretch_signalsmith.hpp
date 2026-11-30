@@ -10,11 +10,13 @@ public:
     const char* name() const override { return "Signalsmith Stretch"; }
 
 protected:
+    const char* description() const override {
+        return "Signalsmith Stretch: handles transients and tones automatically. Needs "
+               "regions of ~100-200 ms or more.";
+    }
     bool drawParams() override;
-    double lengthFactor() const override { return (double)percent_ / 100.0; }
     std::vector<std::vector<float>> render(const AudioData& src, int64_t s0, int64_t s1) override;
 
 private:
-    float percent_ = 100.f;
     bool cheaper_ = false;
 };

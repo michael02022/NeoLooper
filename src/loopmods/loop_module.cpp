@@ -18,8 +18,7 @@ void LoopModule::draw(Document& doc, Engine& eng) {
             ImGui::Text("Loop region: %lld samples (%.1f ms)", (long long)L,
                         1000.0 * (double)L / src_->sampleRate);
             ImGui::TextDisabled(
-                "The loop plays back looped while you adjust it; nothing is "
-                "applied to the sample until you press Apply.");
+                "Previewed while you adjust it; nothing changes until Apply.");
             ImGui::Separator();
         }
 
@@ -36,13 +35,9 @@ void LoopModule::draw(Document& doc, Engine& eng) {
         ImGui::SliderFloat("Monitoring volume", &monitorDb_, 0.f, 40.f, "+%.1f dB",
                            ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip(
-            "Only affects monitoring: boosts what you hear and the "
-            "oscilloscope while this window is open, so quiet parts of the "
-            "sample are easier to loop. It is NOT applied to the sample, and "
-            "it starts at +0 dB every time a loop method is opened. While "
-            "boosting, loud parts are "
-            "clipped at 0 dBFS to protect your ears. Middle-click to type "
-            "the exact value.");
+            "Boosts only what you hear (not applied to the sample); back to +0 dB "
+            "each time. Loud parts clip at 0 dBFS while boosting. Middle-click to "
+            "type the exact value.");
         eng.setMonitorGain(std::pow(10.f, monitorDb_ / 20.f));
         if (ImGui::Button("Apply", ImVec2(120, 0))) {
             apply(doc);

@@ -8,9 +8,8 @@
 
 void AutoLoopMilselarch::drawParams(double /*sampleRate*/) {
     ImGui::TextWrapped(
-        "Coarse-to-fine matching: tries several candidate loop lengths "
-        "between Min and Max across the search range, then refines the "
-        "end point sample-accurately. github.com/milselarch/autolooper");
+        "Coarse-to-fine: tries loop lengths between Min and Max, then refines "
+        "the end point. github.com/milselarch/autolooper");
     ImGui::SliderFloat("Min loop length", &minMs_, 5.f, 5000.f, "%.0f ms",
                        ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
     ImGui::SliderFloat("Max loop length", &maxMs_, 20.f, 20000.f, "%.0f ms",

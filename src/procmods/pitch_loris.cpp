@@ -13,20 +13,13 @@ double PitchLoris::autoRefHz(const Document& doc) {
 bool PitchLoris::drawParams(const Document& doc) {
     bool changed = false;
     ImGui::TextWrapped(
-        "Additive resynthesis (sinusoidal partial tracking) instead of a "
-        "phase vocoder: much better preservation of timbre and transients, "
-        "but only for monophonic, quasi-harmonic material (a single "
-        "melodic note) -- chords, percussion or noisy samples are better "
-        "served by the other Pitch methods. Always re-synthesizes (even at "
-        "0 semitones/0 cents), so unlike them there's no bit-identical "
-        "passthrough.");
+        "Additive resynthesis: keeps timbre and transients better, but only for "
+        "a single melodic note (not chords, drums or noise).");
 
     changed |= ImGui::Checkbox("Auto (Root Note + Tune)", &autoRef_);
     ImGui::SetItemTooltip(
-        "The Loris analysis needs to know the region's expected "
-        "fundamental frequency. On (default): computed from the "
-        "document's Root Note + Tune. Off: type it manually below -- for "
-        "samples with no/wrong Root Note, or just to experiment.");
+        "On: the reference frequency comes from Root Note + Tune. Off: set it by "
+        "hand.");
 
     float refDisplay = autoRef_ ? (float)autoRefHz(doc) : manualRefHz_;
     ImGui::BeginDisabled(autoRef_);

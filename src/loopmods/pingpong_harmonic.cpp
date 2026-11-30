@@ -46,18 +46,12 @@ bool PingPongHarmonicLoop::drawParams() {
 
     if (!lastOk_)
         ImGui::TextColored(ImVec4(1.f, 0.4f, 0.3f, 1.f),
-                           "Loop region too short for this fft-size (at "
-                           "least 3 STFT frames are needed): try a smaller "
-                           "size or enlarge the marked loop");
+                           "Loop too short for this fft-size: use a smaller size or a longer loop.");
     else
         ImGui::TextDisabled("Lap->lap continuity: max phase error %.2e", lastSeamError_);
     ImGui::TextDisabled(
-        "Reverses the ORDER of the spectral frames (forward and backward), "
-        "not the samples: the synthesis phase always advances forward "
-        "(identity phase-locking on harmonic peaks), so only the envelope "
-        "walks backward -- the pitch never sounds reversed. The crossfade "
-        "blends the real attack into the start of the first lap; it's "
-        "already audible in the preview.");
+        "Reverses the order of the spectral frames, not the samples: the "
+        "envelope walks backward, the pitch never sounds reversed.");
 
     return changed;
 }

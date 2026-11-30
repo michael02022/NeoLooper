@@ -471,8 +471,7 @@ void EditorUI::drawMenuBar() {
         if (ImGui::MenuItem("Reverse", nullptr, false, doc_.hasAudio()))
             doc_.reverse();
         ImGui::SetItemTooltip(
-            "Reverses the selection; with no selection, reverses the whole "
-            "sample. Loop start/end markers don't move.");
+            "Reverses the selection, or the whole sample. Loop markers don't move.");
         // Polarity: same windowless, undoable scheme as Reverse. The
         // per-channel entries only make sense (and are only shown) for a
         // stereo sample; a mono one just gets "Invert".
@@ -508,11 +507,8 @@ void EditorUI::drawMenuBar() {
             }
         }
         ImGui::SetItemTooltip(
-            "Resonant high-pass + bell band (boost or cut) over the real "
-            "spectrum of the selection (or the whole sample, with no "
-            "selection). With Preview enabled, the waveform and playback use "
-            "the filtered version without applying anything; it's printed "
-            "when you hit Apply in its window.");
+            "Resonant high-pass + high-shelf over the region's spectrum. Selection, "
+            "or the whole sample.");
         // Pitch: transpose (see procmods/pitch_method.hpp) -- unlike the
         // Tune slider (a live varispeed parameter) this bakes a real pitch
         // change into the audio. Submenu instead of a single item: several
@@ -570,9 +566,8 @@ void EditorUI::drawMenuBar() {
             }
         }
         ImGui::SetItemTooltip(
-            "Pitch correction (Snaptune, Studio mode): snaps the pitch to the "
-            "nearest semitone or to the root note, with a live pitch graph. "
-            "Operates on the selection, or the whole sample with no selection.");
+            "Pitch correction (Snaptune) with a live pitch graph. Selection, or the "
+            "whole sample.");
         // Exciter: M/S Exciter, level-matched. Same non-LoopModule scheme as
         // Filter/Amplitude.
         if (ImGui::MenuItem("Exciter...", nullptr, exciter_.isOpen(), doc_.hasAudio() || exciter_.isOpen())) {
@@ -585,9 +580,8 @@ void EditorUI::drawMenuBar() {
             }
         }
         ImGui::SetItemTooltip(
-            "Adds harmonics/brightness (M/S Exciter: tube-like waveshaping above an "
-            "adjustable high-pass, plus Mid/Side width), level-matched so the volume "
-            "doesn't change. Operates on the selection, or the whole sample with no selection.");
+            "Adds harmonics and stereo width, level-matched. Selection, or the whole "
+            "sample.");
         // Amplitude: the simplest processor here -- plain gain (dB) with a
         // Clip checkbox. Same non-LoopModule scheme as Filter/Pitch/
         // Stretch.
@@ -602,10 +596,7 @@ void EditorUI::drawMenuBar() {
             }
         }
         ImGui::SetItemTooltip(
-            "Plain gain (dB), baked into the audio. Clip (on by default) "
-            "hard-clamps the result to [-1, 1]; turn it off to allow the "
-            "signal to go 'hot' beyond that. Operates on the selection, or "
-            "the whole sample with no selection.");
+            "Gain in dB, with optional clipping. Selection, or the whole sample.");
         ImGui::EndMenu();
     }
     // Version tag, right after Process (NEOLOOPER_VERSION comes from
@@ -719,8 +710,7 @@ void EditorUI::drawToolbar() {
     ImGui::SameLine();
     if (toolbarButton("Trim Silence", has)) trimSilencePopup_ = true;
     ImGui::SetItemTooltip(
-        "Deletes leading/trailing silence, keeping only the region in "
-        "between. Opens a popup to pick how strict \"silence\" is.");
+        "Deletes leading/trailing silence (opens a popup to set the threshold).");
 
     ImGui::SameLine(0, 18);
     // --- looping --- (Cut/Copy/Paste/Delete toolbar buttons removed --
@@ -734,8 +724,7 @@ void EditorUI::drawToolbar() {
     if (toolbarButton("Sel->Trim", sel && (doc_.selStart() > 0 || doc_.selEnd() < doc_.frames())))
         doc_.trimToSelection();
     ImGui::SetItemTooltip(
-        "Deletes everything outside the selection, keeping only the\n"
-        "selected audio (the loop moves with it). Undo restores it.");
+        "Keeps only the selection (the loop moves with it).");
     ImGui::SameLine();
     if (toolbarButton("Trim Atk", doc_.hasLoop() && doc_.loopStart() > 0))
         doc_.trimBeforeLoopStart();
@@ -752,15 +741,11 @@ void EditorUI::drawToolbar() {
     ImGui::SameLine();
     if (toolbarButton("Extend Loop", doc_.hasLoop())) doc_.extendLoop();
     ImGui::SetItemTooltip(
-        "Duplicates the loop region and inserts the copy right after it,\n"
-        "extending the loop end to cover it: a one-cycle loop becomes a\n"
-        "two-cycle loop of the same audio.");
+        "Duplicates the loop right after itself: one cycle becomes two.");
     ImGui::SameLine();
     if (toolbarButton("Auto Loop", has)) autoLoopPopup_ = true;
     ImGui::SetItemTooltip(
-        "Searches the sample for a repeating section and sets Loop\n"
-        "Start/End to it automatically. Opens a menu to pick which\n"
-        "author's method to use.");
+        "Finds a repeating section and sets the loop to it.");
 
     // --- row 2: envelopes + loop modules ---
     ImGui::AlignTextToFramePadding();
@@ -779,19 +764,13 @@ void EditorUI::drawToolbar() {
     if (toolbarButton("Apply envelopes", has && doc_.env.anyActive()))
         doc_.applyEnvelopes();
     ImGui::SetItemTooltip(
-        "Prints the envelopes into the sample with sample-accurate "
-        "precision;\nthey're then reset. Right-click on the waveform "
-        "creates points.\nPitch (varispeed) changes local duration: the "
-        "marked loop/selection\nare automatically relocated to their new "
-        "position.");
+        "Prints the envelopes into the sample and resets them. Right-click "
+        "the\nwaveform to add points. Pitch moves the loop/selection to match.");
     ImGui::SameLine(0, 24);
     if (toolbarButton(ICON_FA_MAGNET " Magnet", true, wave_.pointMagnetEnabled()))
         wave_.setPointMagnetEnabled(!wave_.pointMagnetEnabled());
     ImGui::SetItemTooltip(
-        "Envelope magnet: when creating or dragging a point near the\n"
-        "neutral center (0/1 depending on the envelope) or the value of\n"
-        "another point already on the same envelope, it snaps exactly to\n"
-        "that height. Disabled, points land exactly where they're dropped.");
+        "Snaps envelope points to the center or to other points' heights.");
 
     ImGui::SameLine(0, 24);
     if (toolbarButton(ICON_FA_UNDO " Undo", doc_.canUndo())) doc_.undo();
@@ -814,7 +793,8 @@ void EditorUI::drawToolbar() {
             "Right-click to reset to 1x.");
 
         // --- playback interpolation --- (auditioning only, like Speed)
-        static const char* kInterpNames[kPlaybackInterpCount] = {"None", "Linear", "Cubic Spline", "16 Sinc"};
+        static const char* kInterpNames[kPlaybackInterpCount] = {"None", "Linear", "Cubic Spline", "16 Sinc",
+                                                                   "24 Sinc"};
         static const char* kInterpTips[kPlaybackInterpCount] = {
             "No interpolation (drop-sample): each sample is held until the next,\n"
             "like old hardware samplers -- aliasing and grit when repitched.",
@@ -823,6 +803,8 @@ void EditorUI::drawToolbar() {
             "4-point cubic spline (Catmull-Rom): smoother than linear, keeps\n"
             "more highs; some aliasing remains. The classic tracker/sampler cubic.",
             "16-tap windowed sinc (default): clean, near-transparent repitching.",
+            "24-tap windowed sinc: sharper than 16 Sinc (more highs, less\n"
+            "aliasing). 1.5x the CPU.",
         };
         int interp = std::clamp(eng_.params.playbackInterp.load(), 0, kPlaybackInterpCount - 1);
         ImGui::SameLine();
@@ -837,9 +819,26 @@ void EditorUI::drawToolbar() {
             ImGui::EndCombo();
         }
         ImGui::SetItemTooltip(
-            "Playback interpolation, heard whenever the sample is repitched\n"
-            "(piano, Tune, Speed, or a host rate different from the sample's).\n"
-            "Auditioning only -- doesn't modify the sample or the export.");
+            "Playback interpolation when the sample is repitched. Playback only.");
+
+        // --- playback oversampling --- (auditioning only, like Speed)
+        static const int kOsFactors[] = {1, 2, 4};
+        static const char* kOsNames[] = {"x1", "x2", "x4"};
+        const int osNow = eng_.params.playbackOversample.load();
+        const int osIdx = osNow >= 4 ? 2 : osNow >= 2 ? 1 : 0;
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(50);
+        if (ImGui::BeginCombo("##oversample", kOsNames[osIdx])) {
+            for (int i = 0; i < 3; ++i) {
+                if (ImGui::Selectable(kOsNames[i], i == osIdx))
+                    eng_.params.playbackOversample.store(kOsFactors[i]);
+                if (i == osIdx) ImGui::SetItemDefaultFocus();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SetItemTooltip(
+            "Oversampling: removes the distortion (aliasing) on high notes. Clean "
+            "up\nto 1 octave up at x2, 2 at x4. More CPU; x1 = off. Playback only.");
     }
 
     // Indicates whether a processing module is open (modules are now opened
@@ -891,9 +890,8 @@ void EditorUI::drawToolbar() {
                                ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::InputInt("New sample rate", &srTarget_);
         srTarget_ = std::min(384000, std::max(1000, srTarget_));
-        ImGui::TextDisabled("No resampling: only changes the number (speed\n"
-                            "and pitch shift). Resample: converts the\n"
-                            "audio with high-quality sinc.");
+        ImGui::TextDisabled("No resampling: only the number changes (speed and pitch).\nResample: "
+                            "converts the audio (HQ sinc).");
         if (ImGui::Button("Change without resampling")) {
             doc_.changeSampleRate(srTarget_, false);
             ImGui::CloseCurrentPopup();
@@ -915,9 +913,7 @@ void EditorUI::drawToolbar() {
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SetItemTooltip(
-                "Multiplies the sample rate by 2^(cents/1200) without "
-                "resampling and sets Tune to 0: same pitch, no longer "
-                "depending on the tune parameter.");
+                "Bakes Tune into the sample rate (no resampling) and resets Tune to 0.");
         } else {
             ImGui::TextDisabled("Tune is already at 0: nothing to print.");
         }
@@ -933,9 +929,8 @@ void EditorUI::drawToolbar() {
         ImGui::SliderFloat("Threshold", &trimSilenceDb_, -100.f, -20.f, "%.0f dB",
                            ImGuiSliderFlags_AlwaysClamp);
         ImGui::TextWrapped(
-            "Deletes leading/trailing silence, keeping only the region in "
-            "between. -100 dB only removes exact digital silence; raise it "
-            "to also trim a quiet noise floor at the start/end.");
+            "Deletes leading/trailing silence. -100 dB = only exact silence; raise "
+            "it to trim a quiet noise floor.");
         if (ImGui::Button("Apply")) {
             doc_.trimSilence(trimSilenceDb_);
             ImGui::CloseCurrentPopup();
@@ -954,9 +949,7 @@ void EditorUI::drawToolbar() {
     }
     if (ImGui::BeginPopupModal("Auto Loop", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         ImGui::TextWrapped(
-            "Searches the audio for a repeating section and sets Loop "
-            "Start/End to it automatically. Several methods are available, "
-            "each from a different author -- pick one below.");
+            "Finds a repeating section and sets the loop to it. Pick a method:");
 
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted("Algorithm:");
@@ -1398,9 +1391,8 @@ void EditorUI::drawKeyEnvelope(float width) {
     bool on = P.keyEnvEnabled.load();
     if (ImGui::Checkbox("Envelope", &on)) P.keyEnvEnabled.store(on);
     ImGui::SetItemTooltip(
-        "Plays the piano keys through a simple amplitude envelope\n"
-        "(Hold + Decay, sustain always 0), to hear how the sample behaves\n"
-        "under a sampler's envelope. Preview only: the sample isn't changed.");
+        "Plays the piano through a Hold + Decay envelope (sustain 0).\nPreview "
+        "only.");
 
     ImGui::BeginDisabled(!on);
     ImGui::SameLine();

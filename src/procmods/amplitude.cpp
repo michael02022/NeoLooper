@@ -76,8 +76,7 @@ void AmplitudeTool::draw(Document& doc, Engine& eng) {
                     1000.0 * (double)L / src_->sampleRate,
                     (s0_ == 0 && s1_ == src_->frames()) ? " -- whole sample" : " -- selection");
         ImGui::TextWrapped(
-            "Plain gain, baked into the audio itself (unlike a live volume "
-            "envelope).");
+            "Gain baked into the audio.");
 
         specChanged |= ImGui::SliderFloat("Gain", &spec_.gainDb, -60.f, 24.f, "%+.1f dB",
                                           ImGuiSliderFlags_AlwaysClamp);
@@ -85,11 +84,8 @@ void AmplitudeTool::draw(Document& doc, Engine& eng) {
 
         specChanged |= ImGui::Checkbox("Clip", &spec_.clip);
         ImGui::SetItemTooltip(
-            "On (default): hard-clamps the result to [-1, 1] -- the classic "
-            "digital 'clip' from pushing a signal too hot.\n"
-            "Off: samples are left as-is beyond +-1.0 ('hot'); a later "
-            "bit-depth conversion or export scales the whole file back down "
-            "instead of clipping (same behavior as the 16/32-bit toggle).");
+            "On: clamps the result to [-1, 1] (digital clip).\nOff: keeps levels "
+            "above 1.0; export scales the file down instead.");
 
         const float peakIn = amplitudedsp::peakAbs(*src_, s0_, s1_);
         const float peakOut = peakIn * (float)amplitudedsp::gainLinear(spec_);
@@ -107,10 +103,8 @@ void AmplitudeTool::draw(Document& doc, Engine& eng) {
             }
         }
         ImGui::SetItemTooltip(
-            "The waveform and playback use the document's gained version "
-            "(without applying anything): loop markers, selection and "
-            "envelopes keep working as usual. Recomputed when a control is "
-            "released or paused, not on every pixel of a drag.");
+            "Hear and see the result without applying it. Updates when a control is "
+            "released.");
 
         ImGui::Separator();
         if (ImGui::Button("Apply", ImVec2(120, 0))) {

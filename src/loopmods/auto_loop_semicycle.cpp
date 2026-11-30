@@ -31,12 +31,9 @@ bool msSlider(const char* label, double& v, double sampleRate) {
 
 void AutoLoopSemicycle::drawParams(double sampleRate) {
     ImGui::TextWrapped(
-        "Splices only right after zero crossings, where the local slope "
-        "pattern matches, and scores each pair by comparing the waveform "
-        "around both points in a log (dB) scale -- quiet detail counts as "
-        "much as the peaks. Short: a loop of N whole cycles. Long: tries "
-        "every length in a range, then refines the best one sample by "
-        "sample.");
+        "Splices right after zero crossings with matching slopes, comparing the "
+        "waveform around both points in dB. Short: N whole cycles. Long: tries a "
+        "range of lengths, then refines.");
 
     int mode = longMode_ ? 1 : 0;
     ImGui::RadioButton("Short loop", &mode, 0);
@@ -49,8 +46,8 @@ void AutoLoopSemicycle::drawParams(double sampleRate) {
     pctSlider("Start", p.regionStartPct, 0.0, 100.0);
     pctSlider("End", p.regionEndPct, 0.0, 100.0);
     ImGui::SetItemTooltip(
-        "Where the loop END may fall, in %% of the sample. With a selection, "
-        "the selection is used instead.");
+        "Where the loop end may fall (%% of the sample). A selection overrides "
+        "it.");
 
     if (!longMode_) {
         ImGui::SeparatorText("Cycles");
@@ -61,15 +58,13 @@ void AutoLoopSemicycle::drawParams(double sampleRate) {
         pctSlider("Min length", p.minLengthPct, 0.1, 100.0);
         pctSlider("Max length", p.maxLengthPct, 0.1, 100.0);
         ImGui::SetItemTooltip(
-            "In %% of the search region. With a selection they're fixed at "
-            "40%% / 100%% of the selection.");
+            "In %% of the search region (40%% / 100%% of a selection).");
     }
 
     ImGui::SeparatorText("Accuracy");
     msSlider("Compare window", p.compareMs, sampleRate);
     ImGui::SetItemTooltip(
-        "How much audio around each splice point is compared. Longer = "
-        "pickier matches, slower search.");
+        "Audio compared around each splice. Longer = pickier, slower.");
 
     if (ImGui::Button("Defaults"))
         p = longMode_ ? semicycledsp::longDefaults() : semicycledsp::shortDefaults();

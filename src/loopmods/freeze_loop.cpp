@@ -21,13 +21,9 @@ bool FreezeLoop::drawParams() {
 
     changed |= ImGui::Checkbox("Exact cycle (root note)", &cycleMode_);
     ImGui::SetItemTooltip(
-        "All the energy is quantized to the harmonic series of the "
-        "document's root note (phase vocoder, not naive). With Loop cycles "
-        "at 1 the loop is a SINGLE cycle rounded to whole samples (ideal for "
-        "very tight memory budgets: phones, old consoles); more cycles make "
-        "the loop k cycles in round(k*period) samples, which spreads that "
-        "rounding and fixes the tuning. On Apply that loop gets marked. Set "
-        "the root note to roughly the sample's real pitch.");
+        "Locks all the energy to the root note's harmonics. 1 cycle = smallest "
+        "loop (tuning rounded); more cycles fix the tuning. The loop is marked "
+        "on Apply. Set the root note near the real pitch.");
     // The root note is edited outside this window (toolbar): if it changes
     // while the preview is active, it needs to be re-rendered.
     if (cycleMode_ && docRootNote_ != lastRootNote_) changed = true;
@@ -44,23 +40,16 @@ bool FreezeLoop::drawParams() {
                                   averageMs_ > 0.f ? "%.0f ms" : "off (single frame)",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "Exact cycle mode: builds the cycle from this much audio AFTER the "
-        "freeze point (every whole cycle, one FFT, each harmonic's energy "
-        "on its exact harmonic) instead of "
-        "a single FFT frame: the frozen timbre is that section's average, "
-        "with the phase the audio has at the freeze point. Off = the "
-        "original single-frame analysis.");
+        "Builds the cycle from the average timbre of this much audio after the "
+        "freeze point. Off = a single analysis frame.");
     ImGui::EndDisabled();
     if (cycleMode_) {
         changed |= ImGui::SliderInt("Loop cycles", &loopCycles_, 1, 1024, "%d cycles",
                                     ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
         ImGui::SetItemTooltip(
-            "Length of the loop in cycles of the note. 1 = a single "
-            "whole-sample cycle (minimum memory, pitch rounded by up to "
-            "~866/period cents); more = k cycles in round(k*period) samples, "
-            "the rounding spread over them: the worst case "
-            "is ~866/loop-samples cents, so ~20 ms of loop keeps it under 1 "
-            "cent at any note. Middle-click to type the exact value.");
+            "Loop length in cycles. 1 = smallest loop, pitch rounded to whole "
+            "samples; more cycles spread the rounding (~20 ms keeps it under 1 "
+            "cent). Middle-click to type the exact value.");
         ImGui::SameLine();
         ImGui::TextDisabled("= %.1f ms", (double)durationForDsp());
     } else {
@@ -70,51 +59,33 @@ bool FreezeLoop::drawParams() {
     }
     changed |= ImGui::Checkbox("Auto phase", &autoPhase_);
     ImGui::SetItemTooltip(
-        "Rotates the frozen chunk to the phase that best matches the attack "
-        "right before the freeze point (correlation, as Harmonic/Freeze "
-        "(Alt)), so the entry crossfade starts aligned. Offset adds on top.");
+        "Rotates the frozen chunk to match the attack before the freeze point, "
+        "so the crossfade starts aligned. Offset adds on top.");
     changed |= ImGui::SliderFloat("Offset / phase", &offsetFrac_, 0.f, 1.f, "%.4f",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(cycleMode_
-                              ? "Manual rotation within a SINGLE cycle (rotating "
-                                "further would be identity: the cycles are "
-                                "identical); added to Auto phase when it's on."
+                              ? "Manual rotation within one cycle, added to Auto phase."
                               : autoPhase_
-                                    ? "Manual rotation of the frozen chunk, added "
-                                      "to the automatic one."
-                                    : "Manual rotation of the frozen chunk: adjust "
-                                      "by ear/eye.");
+                                    ? "Manual rotation, added to the automatic one."
+                                    : "Manual rotation of the frozen chunk.");
     changed |= ImGui::SliderFloat("Tune", &tuneCents_, -99.f, 99.f, "%.1f cents",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
         cycleMode_
-            ? "Fine adjustment of the TARGET pitch (root note + cents) the "
-              "harmonic series anchors to -- no resampling: the period stays "
-              "an integer number of samples. Starts calibrated to the "
-              "document's tuning (sign inverted: the real content is "
-              "mistuned the opposite way from the correction that parameter "
-              "applies)."
-            : "Manual tuning of ONLY the synthesized chunk (not the real "
-              "attack), by resampling -- slightly changes its duration. "
-              "Starts calibrated to the document's tuning (sign inverted); "
-              "adjust it by hand if the freeze (naive method, no phase "
-              "vocoder) still sounds out of tune against the attack.");
+            ? "Fine-tunes the target pitch (no resampling). Starts matched to the "
+              "document's Tune."
+            : "Tunes only the frozen chunk by resampling (slightly changes its "
+              "length). Starts matched to the document's Tune.");
     changed |= ImGui::SliderFloat("Loop gain", &loopGainDb_, -24.f, 24.f, "%+.1f dB",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "Level of the frozen chunk, set by you: dB over the level the "
-        "freeze comes out at (0 dB). Only the frozen chunk changes -- the "
-        "real attack before the freeze point keeps its level and the "
-        "crossfade blends into the new one. Middle-click to type the exact "
-        "value.");
+        "Level of the frozen chunk in dB (0 = as frozen). The attack keeps its "
+        "level. Middle-click to type the exact value.");
     ImGui::Separator();
     changed |= ImGui::SliderFloat("Crossfade", &xfadeMs_, 0.f, 500.f, "%.1f ms",
                                   ImGuiSliderFlags_AlwaysClamp);
-    ImGui::SetItemTooltip("Blends the real attack into the frozen chunk (entry); "
-                          "the frozen chunk overwrites to the end of the sample, "
-                          "there's no exit blend. Not limited by the chunk's length: "
-                          "a short (even single-cycle) chunk is repeated under the "
-                          "fade as many times as needed and keeps its own length.");
+    ImGui::SetItemTooltip("Blends the attack into the frozen chunk, which repeats under the fade "
+                          "as needed. No exit blend.");
     changed |= ImGui::SliderFloat("Curve", &xfadeCurve_, 0.f, 1.f,
                                   "equal gain < %.2f > equal power",
                                   ImGuiSliderFlags_AlwaysClamp);
@@ -193,10 +164,7 @@ bool FreezeLoop::drawParams() {
         ImGui::TextDisabled("Frozen chunk continuity: max error %.2e",
                             lastSeamError_);
     ImGui::TextDisabled(
-        "Freezes the sample from 'Position' to the end -- the rest of the "
-        "original sample is discarded. Auto phase aligns the entry with the "
-        "attack; offset, tuning and (outside exact cycle mode) the loop "
-        "markers are adjusted by hand.");
+        "Freezes from Position to the end (the rest of the sample is discarded).");
 
     return changed;
 }

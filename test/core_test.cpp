@@ -28,6 +28,7 @@
 #include "../src/procmods/exciter_dsp.hpp"
 #include "../src/procmods/filter_dsp.hpp"
 #include "../src/procmods/loris_dsp.hpp"
+#include "../src/procmods/bpm.hpp"
 #include "../src/procmods/pitch_dsp.hpp"
 #include "../src/procmods/pitch_signalsmith_dsp.hpp"
 #include "../src/procmods/rubberband_stretch_dsp.hpp"
@@ -717,6 +718,48 @@ int main(int argc, char** argv) {
             pitchdsp::PitchSpec semi1; semi1.semitones = 1.f;
             CHECK(std::fabs(pitchdsp::ratio(cents100) - pitchdsp::ratio(semi1)) < 1e-9,
                   "Pitch shift: 100 cents == 1 semitono");
+        }
+
+        // Modo BPM: el ratio es BPM destino / BPM original, limitado a +-24
+        // semitonos; con el resample tradicional la region queda al tempo
+        // pedido (longitud * original / destino).
+        {
+            CHECK(std::fabs(pitchdsp::ratio(pitchdsp::specForBpm(120.0, 150.0)) - 1.25) < 1e-6,
+                  "Pitch BPM: 120 -> 150 BPM es ratio 1.25");
+            CHECK(std::fabs(pitchdsp::ratio(pitchdsp::specForBpm(140.0, 70.0)) - 0.5) < 1e-6,
+                  "Pitch BPM: 140 -> 70 BPM es una octava abajo");
+            CHECK(pitchdsp::specForBpm(100.0, 100.0).semitones == 0.f,
+                  "Pitch BPM: mismo BPM no desplaza nada");
+            CHECK(pitchdsp::specForBpm(60.0, 300.0).semitones == 24.f &&
+                      pitchdsp::specForBpm(300.0, 60.0).semitones == -24.f,
+                  "Pitch BPM: limitado a +-24 semitonos");
+            auto d = std::make_shared<AudioData>();
+            d->sampleRate = 44100.0;
+            d->format = SampleFormat::Float32;
+            d->ch.assign(1, std::vector<float>(44100));
+            for (int i = 0; i < 44100; ++i) d->ch[0][(size_t)i] = 0.5f * sinf(2.f * (float)M_PI * 220.f * i / 44100.f);
+            auto out = pitchdsp::apply(*d, 0, 44100, pitchdsp::specForBpm(120.0, 150.0), 2048, false);
+            CHECK(out.size() == 1 && std::llabs((long long)out[0].size() - 35280) <= 2,
+                  "Pitch BPM: 1 s a 120 -> 150 BPM queda en 0.8 s (tempo destino)");
+
+            // Stretch en modo BPM: duracion = original / destino (sin tocar el
+            // pitch), con los tres metodos.
+            CHECK(std::fabs(bpm::stretchPercent(120.0, 150.0) - 80.0) < 1e-9 &&
+                      std::fabs(bpm::stretchPercent(90.0, 60.0) - 150.0) < 1e-9 &&
+                      std::fabs(bpm::stretchPercent(128.0, 128.0) - 100.0) < 1e-9,
+                  "Stretch BPM: porcentaje de duracion = BPM original / BPM destino");
+            const float pct = (float)bpm::stretchPercent(120.0, 150.0);
+            stretchdsp::StretchSpec ss;
+            ss.percent = pct;
+            auto sb = stretchdsp::apply(*d, 0, 44100, ss, 2048);
+            auto sr = rubberbandstretchdsp::apply(*d, 0, 44100, pct, rubberbandstretchdsp::Engine::Finer);
+            auto sg = signalsmithstretchdsp::apply(*d, 0, 44100, pct, false);
+            auto near08 = [](const std::vector<std::vector<float>>& o) {
+                return o.size() == 1 && std::llabs((long long)o[0].size() - 35280) <= 2;
+            };
+            CHECK(near08(sb), "Stretch BPM: built-in, 120 -> 150 BPM deja 1 s en 0.8 s");
+            CHECK(near08(sr), "Stretch BPM: Rubber Band, 120 -> 150 BPM deja 1 s en 0.8 s");
+            CHECK(near08(sg), "Stretch BPM: Signalsmith, 120 -> 150 BPM deja 1 s en 0.8 s");
         }
 
         const double sr = 44100.0;
@@ -2239,6 +2282,7 @@ int main(int argc, char** argv) {
         ad->ch.assign(1, std::vector<float>(44100, 0.5f));
         ad->buildPeaks();
         engine.publishDocument(ad);
+        engine.params.playbackOversample.store(1); // muestra exacta (sin el retardo del filtro)
         float outL[64], outR[64];
         auto block = [&] {
             for (int i = 0; i < 64; ++i) outL[i] = outR[i] = 0.f;
@@ -2261,6 +2305,23 @@ int main(int argc, char** argv) {
         engine.playFromNote(60);
         block();
         CHECK(std::fabs(outL[0] - 0.5f) < 1e-4f, "Motor: una tecla del piano tampoco hace fade-in del ataque");
+
+        // Con oversampling (x2, el valor por defecto) el ataque llega tras el
+        // retardo del filtro (< 0.5 ms) pero sigue siendo un golpe seco: pasa
+        // del 10% al 90% en un par de muestras, no en la rampa de 3 ms.
+        engine.pause();
+        for (int k = 0; k < 20; ++k) block();
+        engine.params.playbackOversample.store(2);
+        engine.playFromNote(60);
+        block();
+        int i10 = -1, i90 = -1;
+        for (int i = 0; i < 64; ++i) {
+            if (i10 < 0 && outL[i] > 0.05f) i10 = i;
+            if (i90 < 0 && outL[i] > 0.45f) i90 = i;
+        }
+        printf("   ataque con x2: 10%% en %d, 90%% en %d\n", i10, i90);
+        CHECK(i10 >= 0 && i90 >= 0 && i90 - i10 <= 3 && i90 < 30,
+              "Motor: con oversampling x2 el ataque sigue siendo seco (sin fade-in)");
     }
 
     // motor RT: interpolacion de reproduccion (None / Linear / 16 Sinc)
@@ -2278,6 +2339,7 @@ int main(int argc, char** argv) {
             ad->buildPeaks();
             engine.publishDocument(ad);
             engine.params.playbackInterp.store((int)mode);
+            engine.params.playbackOversample.store(1); // la interpolacion sola, muestra a muestra
             engine.play();
             float outL[64], outR[64];
             for (int b = 0; b < 60; ++b) {
@@ -2286,11 +2348,12 @@ int main(int argc, char** argv) {
                 rec.insert(rec.end(), outL, outL + 64);
             }
         };
-        std::vector<float> rn, rl, rs, rc;
+        std::vector<float> rn, rl, rs, rc, r24;
         runMode(PlaybackInterp::None, rn);
         runMode(PlaybackInterp::Linear, rl);
         runMode(PlaybackInterp::Cubic, rc);
         runMode(PlaybackInterp::Sinc16, rs);
+        runMode(PlaybackInterp::Sinc24, r24);
         // muestra del host 2000 (rampa asentada): pos = 1000 (valor 0) y
         // 2001: pos = 1000.5, entre 0 y 1 -- el seno real vale sin(pi/4)
         printf("   None %.3f %.3f | Linear %.3f %.3f | Sinc %.3f %.3f\n", rn[2000], rn[2001],
@@ -2304,6 +2367,50 @@ int main(int argc, char** argv) {
               "Interp Cubic Spline: pasa por las muestras y da 0.625 a mitad (Catmull-Rom)");
         CHECK(std::fabs(rs[2001] - (float)std::sqrt(0.5)) < 0.02f,
               "Interp 16 Sinc: reconstruye el seno entre muestras (~0.707)");
+        CHECK(std::fabs(r24[2001] - (float)std::sqrt(0.5)) < std::fabs(rs[2001] - (float)std::sqrt(0.5)) + 1e-4f,
+              "Interp 24 Sinc: reconstruye el seno entre muestras al menos tan bien como 16 Sinc");
+    }
+
+    // motor RT: oversampling de reproduccion. Un seno de 15 kHz (doc y host
+    // a 48 kHz) tocado una octava arriba pide 30 kHz, por encima de Nyquist:
+    // sin oversampling vuelve como un alias de 18 kHz a casi todo volumen;
+    // con x2/x4 el decimador lo quita. Un seno de 2 kHz (4 kHz tras la
+    // octava) pasa igual con o sin oversampling.
+    {
+        auto runOs = [](double freq, int factor) {
+            Engine engine;
+            engine.activate(48000.0);
+            auto ad = std::make_shared<AudioData>();
+            ad->sampleRate = 48000.0;
+            ad->format = SampleFormat::Float32;
+            ad->ch.assign(1, std::vector<float>(48000));
+            for (int i = 0; i < 48000; ++i)
+                ad->ch[0][(size_t)i] = 0.5f * (float)std::sin(2.0 * M_PI * freq * i / 48000.0);
+            ad->buildPeaks();
+            engine.publishDocument(ad);
+            engine.params.rootNote.store(60);
+            engine.params.playbackOversample.store(factor);
+            engine.playFromNote(72);
+            std::vector<float> rec;
+            float outL[64], outR[64];
+            for (int b = 0; b < 200; ++b) {
+                for (int i = 0; i < 64; ++i) outL[i] = outR[i] = 0.f;
+                engine.process(nullptr, nullptr, outL, outR, 64);
+                rec.insert(rec.end(), outL, outL + 64);
+            }
+            double e = 0.0;
+            for (size_t i = 2000; i < 12000; ++i) e += (double)rec[i] * rec[i];
+            return std::sqrt(e / 10000.0);
+        };
+        const double alias1 = runOs(15000.0, 1), alias2 = runOs(15000.0, 2), alias4 = runOs(15000.0, 4);
+        const double pass1 = runOs(2000.0, 1), pass4 = runOs(2000.0, 4);
+        printf("   alias rms x1 %.4f x2 %.6f x4 %.6f | 4 kHz x1 %.4f x4 %.4f\n", alias1, alias2, alias4, pass1,
+               pass4);
+        CHECK(alias1 > 0.2, "Oversampling: sin el (x1) el alias de 18 kHz suena fuerte");
+        CHECK(alias2 < alias1 * 0.01 && alias4 < alias1 * 0.01,
+              "Oversampling: x2 y x4 bajan el alias mas de 40 dB");
+        CHECK(std::fabs(20.0 * std::log10(pass4 / pass1)) < 0.1,
+              "Oversampling: no cambia el nivel de lo que esta por debajo de Nyquist");
     }
 
     // motor RT: Engine::publishPreview con loopOffset > 0 (usado por

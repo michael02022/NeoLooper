@@ -12,12 +12,13 @@ public:
     const char* name() const override { return "Stretch (built-in)"; }
 
 protected:
+    const char* description() const override {
+        return "Plain phase-vocoder time-stretch: changes the duration, keeps the pitch.";
+    }
     bool drawParams() override;
-    double lengthFactor() const override { return stretchdsp::factor(spec_); }
     std::vector<std::vector<float>> render(const AudioData& src, int64_t s0, int64_t s1) override;
 
 private:
-    stretchdsp::StretchSpec spec_;
     static constexpr int kFftSizes[7] = {128, 256, 512, 1024, 2048, 4096, 8192};
     int fftSizeIdx_ = 4; // 2048
 };

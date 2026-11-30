@@ -9,8 +9,7 @@
 bool PitchSignalsmith::drawParams(const Document&) {
     bool changed = false;
     ImGui::TextWrapped(
-        "Signalsmith Stretch (signalsmith-audio.co.uk/code/stretch): "
-        "spectral phase-vocoder pitch shift, duration always unchanged.");
+        "Signalsmith Stretch: phase-vocoder pitch shift that keeps the duration.");
 
     const float nyquist = (float)(src_->sampleRate * 0.5);
     tonalityLimitHz_ = std::min(tonalityLimitHz_, nyquist);
@@ -19,18 +18,14 @@ bool PitchSignalsmith::drawParams(const Document&) {
         changed = true;
     }
     ImGui::SetItemTooltip(
-        "0 Hz (default) = the whole spectrum gets a plain pitch shift. "
-        "Above 0: content past this frequency instead keeps its relative "
-        "spacing (a more 'noise-preserving' shift) -- helps large shifts "
-        "sound less smeared on broadband/noisy material. Middle-click to "
-        "type the exact value.");
+        "0 = plain shift. Above 0: content past this frequency keeps its "
+        "spacing, smoother on noisy material. Middle-click to type the exact "
+        "value.");
 
     if (ImGui::Checkbox("Preserve formants", &preserveFormants_)) changed = true;
     ImGui::SetItemTooltip(
-        "Keeps the spectral envelope (vowel/timbre character) anchored to "
-        "its original frequencies instead of moving with the pitch -- "
-        "avoids the 'chipmunk'/'Darth Vader' effect on voice-like "
-        "material.");
+        "Keeps the voice/timbre character in place (avoids the 'chipmunk' "
+        "effect).");
     return changed;
 }
 

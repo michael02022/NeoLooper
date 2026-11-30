@@ -24,8 +24,8 @@ bool ClassicCrossfadeInside::drawParams() {
                 1000.0 * (double)(L - avail) / src_->sampleRate);
     if (avail > 0)
         ImGui::TextDisabled(
-            "The loop start advances %lld samples (that head then plays "
-            "once, as an attack); the loop end doesn't move.",
+            "Loop start moves %lld samples later (that part plays once as attack); "
+            "loop end stays.",
             (long long)avail);
     return ch;
 }

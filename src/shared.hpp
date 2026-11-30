@@ -15,8 +15,9 @@ enum class PlaybackInterp {
     Linear = 1, // 2-point linear
     Cubic = 2,  // 4-point cubic Hermite spline (Catmull-Rom)
     Sinc16 = 3, // 16-tap windowed sinc (default)
+    Sinc24 = 4, // 24-tap windowed sinc (sharper, 1.5x the cost)
 };
-constexpr int kPlaybackInterpCount = 4;
+constexpr int kPlaybackInterpCount = 5;
 
 // "Live" parameters: the audio thread reads them per block, the GUI writes
 // them. That way loop/selection/tune changes are heard instantly.
@@ -37,6 +38,10 @@ struct SharedParams {
     // Playback interpolation (PlaybackInterp), auditioning only -- never
     // touches the document or any offline processing.
     std::atomic<int>    playbackInterp{(int)PlaybackInterp::Sinc16};
+    // Playback oversampling factor: 1, 2 or 4 (see playback_oversampler.hpp),
+    // auditioning only too. x2 by default: clean high notes up to an
+    // octave above the original pitch.
+    std::atomic<int>    playbackOversample{2};
     // Piano preview envelope (see key_envelope.hpp): applied only to notes
     // triggered from the on-screen piano, never to Play or the document.
     std::atomic<bool>  keyEnvEnabled{false};

@@ -176,6 +176,14 @@ float Engine::sampleInterp(const AudioData& d, int c, double pos,
         const float a3 = 0.5f * (x3 - x0) + 1.5f * (x1 - x2);
         return ((a3 * t + a2) * t + a1) * t + x1;
     }
+    case PlaybackInterp::Sinc24: {
+        float w[SincInterp24::kTaps];
+        sinc24_.weights(t, w);
+        float acc = 0.f;
+        for (int k = 0; k < SincInterp24::kTaps; ++k)
+            acc += w[k] * d.at(c, wrap(i0 + (k - (SincInterp24::kHalf - 1))));
+        return acc;
+    }
     case PlaybackInterp::Sinc16:
         break;
     }
@@ -265,6 +273,14 @@ void Engine::process(const float* inL, const float* inR,
     // mid-sample keeps the ramp, where it does prevent a click; so does
     // stopping.
     if (playing && !wasPlaying_ && pos_ < 0.5) gain_ = 1.f;
+    // Oversampling: a fresh start (or a factor change) begins from a silent
+    // decimator history, so nothing from before leaks into the attack.
+    const int osParam = params.playbackOversample.load();
+    const int osFactor = osParam >= 4 ? 4 : osParam >= 2 ? 2 : 1;
+    if (osFactor != osFactor_ || (playing && !wasPlaying_)) {
+        osFactor_ = osFactor;
+        os_.reset();
+    }
     wasPlaying_ = playing;
 
     if (doc && doc->frames() > 0 && (playing || gain_ > 1e-4f)) {
@@ -329,19 +345,61 @@ void Engine::process(const float* inL, const float* inR,
         const auto interp = (PlaybackInterp)std::clamp(params.playbackInterp.load(), 0,
                                                        kPlaybackInterpCount - 1);
         bool ended = false;
+        // Moves the playhead by `step` source frames: loop wrap, or the end
+        // of the playable range.
+        auto advance = [&](double step) {
+            pos_ += step;
+            if (looping && le > ls) {
+                if (pos_ >= (double)le)
+                    pos_ = (double)ls + std::fmod(pos_ - (double)ls, (double)(le - ls));
+            } else if (pos_ >= (double)le) {
+                // le is doc->frames() by default, but narrows to an active
+                // selection above (regardless of loop state) -- so playback
+                // stops there instead of running past it to the end of the
+                // whole document. A marked-but-disabled loop does NOT narrow
+                // le (see above), so this only fires here for a selection.
+                ended = true;
+            }
+        };
         for (uint32_t i = 0; i < n; ++i) {
             gain_ += (gTarget - gain_) * gCoef;
             float l = 0.f, r = 0.f;
             if (!ended) {
-                l = sampleInterp(*doc, 0, pos_, looping, ls, le, interp);
-                r = (nch > 1) ? sampleInterp(*doc, 1, pos_, looping, ls, le, interp) : l;
+                // Pitch envelope: varispeed, same mechanism as Tune/pitch-
+                // bend (the ratio above) -- it modulates how much pos_
+                // advances per sample instead of touching the already-read
+                // interpolation, so Apply (Document::applyEnvelopes) can
+                // reproduce this exact same computation offline.
+                double rate = ratio;
+                if (envPitch) rate *= std::pow(2.0, (double)envp->pitch.valueAt(pos_) / 1200.0);
+                const double step = playing ? rate : 0.0;
+                // Envelopes are read where this output sample starts.
+                const double envPos = pos_;
+                if (osFactor == 1) {
+                    l = sampleInterp(*doc, 0, pos_, looping, ls, le, interp);
+                    r = (nch > 1) ? sampleInterp(*doc, 1, pos_, looping, ls, le, interp) : l;
+                    advance(step);
+                } else {
+                    // osFactor sub-steps through the sample, then one
+                    // low-passed output (see playback_oversampler.hpp).
+                    for (int k = 0; k < osFactor; ++k) {
+                        float sl = 0.f, sr = 0.f;
+                        if (!ended) {
+                            sl = sampleInterp(*doc, 0, pos_, looping, ls, le, interp);
+                            sr = (nch > 1) ? sampleInterp(*doc, 1, pos_, looping, ls, le, interp) : sl;
+                            advance(step / osFactor);
+                        }
+                        os_.push(sl, sr);
+                    }
+                    os_.output(osFactor, l, r);
+                }
                 if (envAmp) {
-                    float a = envp->amp.valueAt(pos_);
+                    float a = envp->amp.valueAt(envPos);
                     l *= a;
                     r *= a;
                 }
                 if (envSep) {
-                    float s = envp->sep.valueAt(pos_);
+                    float s = envp->sep.valueAt(envPos);
                     float mid = 0.5f * (l + r);
                     float side = 0.5f * (l - r) * (1.f - s);
                     l = mid + side;
@@ -356,30 +414,9 @@ void Engine::process(const float* inL, const float* inR,
                     if (done) ended = true;
                 }
                 if (envPan) {
-                    float p = envp->pan.valueAt(pos_);
+                    float p = envp->pan.valueAt(envPos);
                     if (p > 0.f) l *= std::cos(p * (float)M_PI * 0.5f);
                     else if (p < 0.f) r *= std::cos(-p * (float)M_PI * 0.5f);
-                }
-                // Pitch envelope: varispeed, same mechanism as Tune/pitch-
-                // bend (the ratio above) -- it modulates how much pos_
-                // advances per sample instead of touching the already-read
-                // interpolation, so Apply (Document::applyEnvelopes) can
-                // reproduce this exact same computation offline.
-                double r = ratio;
-                if (envPitch) r *= std::pow(2.0, (double)envp->pitch.valueAt(pos_) / 1200.0);
-                pos_ += playing ? r : 0.0;
-                if (looping && le > ls) {
-                    if (pos_ >= (double)le)
-                        pos_ = (double)ls + std::fmod(pos_ - (double)ls,
-                                                      (double)(le - ls));
-                } else if (pos_ >= (double)le) {
-                    // le is doc->frames() by default, but narrows to an
-                    // active selection above (regardless of loop state) --
-                    // so playback stops there instead of running past it to
-                    // the end of the whole document. A marked-but-disabled
-                    // loop does NOT narrow le (see above), so this only
-                    // fires here for a selection.
-                    ended = true;
                 }
             }
             l *= gain_;

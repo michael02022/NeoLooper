@@ -8,26 +8,9 @@
 
 bool StretchRubberBand::drawParams() {
     bool changed = false;
-    ImGui::TextWrapped(
-        "Rubber Band Library (breakfastquay.com/rubberband): the "
-        "time-stretcher behind Ardour, Audacity, Mixxx and others.");
-
-    int pct = (int)std::lround(percent_);
-    if (ImGui::SliderInt("Stretch", &pct, 5, 2000, "%d%%",
-                         ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic)) {
-        percent_ = (float)pct;
-        changed = true;
-    }
-    ImGui::SetItemTooltip(
-        "100%% = unchanged. Below 100%% = faster/shorter, above 100%% = "
-        "slower/longer. Middle-click to type the exact value.");
-
-    ImGui::Separator();
     if (ImGui::Checkbox("Finer engine (R3)", &finerEngine_)) changed = true;
     ImGui::SetItemTooltip(
-        "R3 \"Finer\" (checked): higher quality, the library's recommended "
-        "choice for offline use like this. Unchecked uses R2 \"Faster\", "
-        "tuned instead for real-time performance.");
+        "On: R3 \"Finer\" (best quality). Off: R2 \"Faster\".");
     return changed;
 }
 

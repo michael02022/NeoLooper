@@ -25,9 +25,8 @@ bool GranularLoop::drawParams() {
     bool changed = false;
     changed |= ImGui::SliderInt("Grains", &nGrains_, 2, 60, "%d", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "Number of crossfade-chained fragments that make up the loop's "
-        "body; more grains = longer body with more internal variation "
-        "before it repeats.");
+        "Number of crossfaded fragments in the loop body: more = a longer, more "
+        "varied body.");
 
     changed |= ImGui::SliderFloat("Grain min", &grainMinPct_, 1.f, 50.f, "%.1f%%",
                                   ImGuiSliderFlags_AlwaysClamp);
@@ -35,21 +34,19 @@ bool GranularLoop::drawParams() {
     changed |= ImGui::SliderFloat("Grain max", &grainMaxPct_, 1.f, 50.f, "%.1f%%",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "Maximum length of each grain, as %% of the marked region. Each "
-        "grain draws its length in [min, max] (except the last one, which "
-        "is adjusted to close the loop exactly).");
+        "Max grain length (%% of the region); each grain is random between min "
+        "and max.");
 
     changed |= ImGui::SliderFloat("Head", &headPct_, 10.f, 90.f, "%.1f%%",
                                   ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "%% of the marked region kept as a fixed head (unmodified): plays "
-        "once, before entering the loop's repeating body.");
+        "%% of the region kept unchanged as a head that plays once.");
 
     ImGui::Separator();
     changed |= ImGui::SliderInt("Seed", &seed_, -1, kMaxSeed, "%d", ImGuiSliderFlags_AlwaysClamp);
     ImGui::SetItemTooltip(
-        "-1 = random grains on every render; any other value = "
-        "reproducible. Middle-click to type the exact value.");
+        "-1 = random on every render; any other value is reproducible. "
+        "Middle-click to type the exact value.");
 
     int64_t headLen = 0, splitPoint = 0, estMin = 0, estMax = 0;
     granulardsp::sizes(ls_, le_, headPct_, grainMinPct_, grainMaxPct_, nGrains_, headLen,
@@ -60,28 +57,24 @@ bool GranularLoop::drawParams() {
     ImGui::Text("Loop body (estimated): %.1f - %.1f ms", 1000.0 * (double)estMin / sr,
                 1000.0 * (double)estMax / sr);
     ImGui::TextDisabled(
-        "The body's real size depends on the seed and each grain's phase "
-        "search -- this range is only an estimate.");
+        "The body size is an estimate (depends on the seed and the phase search).");
 
     if (lastPeriod_ > 0)
         ImGui::Text("Detected period: %lld samples (~%.1f Hz)", (long long)lastPeriod_,
                     sr / (double)lastPeriod_);
     else
         ImGui::TextDisabled(
-            "No clear period detected (untuned sound, or too short): the "
-            "phase search falls back to a single candidate.");
+            "No clear pitch detected: the phase search uses a single candidate.");
 
     if (!lastOk_)
         ImGui::TextColored(ImVec4(1.f, 0.4f, 0.3f, 1.f),
                            "The marked region is too short for these parameters.");
     else if (lastClamped_)
         ImGui::TextColored(ImVec4(1.f, 0.7f, 0.2f, 1.f),
-                           "A grain got trimmed for lack of room in the marked region -- "
-                           "try lowering 'Grain max' or marking a longer region.");
+                           "A grain was trimmed for lack of room: lower 'Grain max' or mark a "
+                           "longer region.");
     ImGui::TextDisabled(
-        "The loop's closure (end of body -> start of body) uses real, "
-        "unedited audio, same as the rest of the body is built from "
-        "fragments of the sustain itself blended together.");
+        "The loop closes on real, unedited audio.");
 
     return changed;
 }

@@ -38,13 +38,16 @@ public:
     AudioDataPtr previewDoc() const { return previewDoc_; }
 
 protected:
-    // Draws this method's own parameter widgets; returns true if
-    // something changed (triggers a debounced preview rebuild, same
-    // convention as LoopModule::drawParams).
+    // One-paragraph description shown at the top of the window.
+    virtual const char* description() const = 0;
+    // Draws this method's OWN extra parameter widgets (the stretch amount
+    // itself -- percent_, by percentage or BPM -- is drawn by draw(), common
+    // to every method); returns true if something changed (triggers a
+    // debounced preview rebuild, same convention as LoopModule::drawParams).
     virtual bool drawParams() = 0;
     // Output-length multiplier for the CURRENT params (>1 = longer/slower)
     // -- used for the "Region becomes N samples" readout before rendering.
-    virtual double lengthFactor() const = 0;
+    double lengthFactor() const { return (double)percent_ / 100.0; }
     // Time-stretches src[s0,s1) per channel using the current params.
     // Empty = failed gracefully (bad range, engine error, region too
     // short for this method's minimum window, etc.).
@@ -52,8 +55,22 @@ protected:
 
     AudioDataPtr src_; // snapshot of the full document when opened
     int64_t s0_ = 0, s1_ = 0;
+    // Target duration as % of the original (5..2000; 100 = unchanged),
+    // shared by every method. In BPM mode it's derived from the two BPMs.
+    float percent_ = 100.f;
 
 private:
+    bool drawBpm(); // returns true if something changed
+
+    // BPM mode: percent_ comes from an original and a target tempo; the
+    // slider's own value waits in manualPercent_ meanwhile.
+    bool bpmMode_ = false;
+    float srcBpm_ = 120.f, dstBpm_ = 120.f;
+    float manualPercent_ = 100.f;
+    float winW_ = 480.f;   // window width, kept when the height re-fits
+    float contentH_ = 0.f; // contents' height last frame
+    bool refit_ = false;   // re-fit the height next frame
+
     void rebuildPreview(Engine& eng);
     void clearPreview(Engine& eng);
 

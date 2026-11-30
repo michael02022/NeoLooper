@@ -35,22 +35,16 @@ bool HarmonicLoop::drawParams() {
 
     changed |= ImGui::Checkbox("MIDI Note", &noteMode_);
     ImGui::SetItemTooltip(
-        "Anchors the phase quantization to the harmonic series of the "
-        "document's root note (same mechanism as Freeze's exact-cycle mode) "
-        "instead of the hop grid -- the loop stays long and multi-cycle as "
-        "usual, but tuned to an exact note. Useful for multi-note samples: "
-        "the loop won't beat against the key's real pitch. Set the root "
-        "note to roughly the sample's real pitch.");
+        "Locks the loop's phases to the root note's harmonics, so it won't beat "
+        "against the key's pitch. Set the root note near the real pitch.");
     if (noteMode_ && docRootNote_ != lastRootNote_) changed = true;
     lastRootNote_ = docRootNote_;
     if (noteMode_) {
         changed |= ImGui::SliderFloat("Tune", &tuneCents_, -99.f, 99.f, "%.1f cents",
                                       ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip(
-            "Fine adjustment of the TARGET pitch (root note + cents) the "
-            "harmonic series anchors to. Starts calibrated to the "
-            "document's tuning (sign inverted: the real content is mistuned "
-            "the opposite way from the correction that parameter applies).");
+            "Fine-tunes the target pitch the harmonics lock to. Starts matched to "
+            "the document's Tune.");
     }
 
     changed |= ImGui::SliderFloat("Crossfade", &xfadeMs_, 0.f, 300.f, "%.1f ms",
@@ -89,10 +83,8 @@ bool HarmonicLoop::drawParams() {
     else
         ImGui::TextDisabled("Loop continuity: max phase error %.2e", lastSeamError_);
     ImGui::TextDisabled(
-        "The crossfade blends the real attack (before the loop) into the "
-        "start of the synthesized loop; it's already audible in the preview "
-        "(the waveform's orange edge includes that span). Printed into the "
-        "document when you press Apply.");
+        "The crossfade blends the attack into the synthesized loop (already in "
+        "the preview).");
 
     return changed;
 }

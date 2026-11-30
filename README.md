@@ -30,7 +30,7 @@ sudo apt install libsndfile1 librubberband2 libvorbisfile3
 * Change sample rate, resample or even embed the tune in the sample rate of the sample.
 * Buttons to normalize, trim silence, remove attack/tail of the sample, trim to the selection (Sel->Trim: keeps only the selected audio), and extend the loop.
 * Change the speed of the playback with a slider (useful if you want to loop songs).
-* Choose the playback interpolation next to the speed slider: *16 Sinc* (default, clean), *Cubic Spline* (4-point Catmull-Rom), *Linear* or *None* (drop-sample, like old hardware samplers). It only affects what you hear when the sample is repitched (piano, Tune, Speed); the sample and the export are untouched.
+* Choose the playback interpolation next to the speed slider: *16 Sinc* (default, clean), *24 Sinc* (sharper, a bit more CPU), *Cubic Spline* (4-point Catmull-Rom), *Linear* or *None* (drop-sample, like old hardware samplers). Next to it, playback **oversampling** (*x1*, *x2* by default, *x4*) removes the aliasing that makes high notes sound distorted when the sample plays above its original pitch: clean up to one octave up at x2, two at x4. Both only affect what you hear when the sample is repitched (piano, Tune, Speed); the sample and the export are untouched.
 
 ### Autoloop
 
@@ -54,12 +54,16 @@ Modify the pitch of the sample/selected zone.
 * A Signalsmith pitch changer implementation.
 * A Loris Synthesis implementation.
 
+Every method can shift by **Semitones** (+ Cents) or in **BPM** mode: enter the tempo the sample is in (*Original BPM*) and the one you want (*Target BPM*), and the pitch moves by the same ratio (limited to +-24 semitones). With the built-in method resampling (*Preserve duration* off), the result plays exactly at the target tempo; the duration-preserving ones (Signalsmith, Loris, built-in with *Preserve duration*) only change the pitch.
+
 ### Stretch
 Modify the speed of the sample/selected zone.
 
 * A built-in basic/inaccurate stretch implementation
 * A Rubber Band Library implementation.
 * A Signalsmith Stretch implementation.
+
+Every method can stretch by **Percent** of the duration or in **BPM** mode: enter the tempo the sample is in (*Original BPM*) and the one you want (*Target BPM*), and the region is stretched to play exactly at the target tempo with its pitch unchanged (limited to 5%..2000% of the duration).
 
 ### Loop
 The most important section of the plugin. Compiles every looping method possible.

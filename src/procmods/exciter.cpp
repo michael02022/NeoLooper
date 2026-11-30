@@ -81,10 +81,8 @@ bool ExciterTool::drawControls(bool stereo) {
         ImGui::SetItemTooltip("%s\nRight-click resets.", tip);
     };
     ImGui::TextWrapped(
-        "M/S Exciter: high-passes the signal, drives it through tube-like "
-        "waveshapers (2x oversampled) and adds the harmonics back; plus a Mid/Side "
-        "stage to widen the stereo image. The result is level-matched to the "
-        "original, so it doesn't get louder or quieter.");
+        "Adds harmonics above the high-pass (tube-like waveshaping) and widens "
+        "the stereo image (Mid/Side). Level-matched: the volume doesn't change.");
     ImGui::SeparatorText("Exciter");
     changed |= freqSlider("High-pass", &ms_.hpHz, 2000.f,
                           "Only what's above this frequency gets excited (12 dB/oct).\n"
@@ -133,8 +131,8 @@ void ExciterTool::draw(Document& doc, Engine& eng) {
             }
         }
         ImGui::SetItemTooltip(
-            "The waveform and playback use the processed version (without\n"
-            "applying anything). Recomputed when a control is released.");
+            "Hear and see the result without applying it. Updates when a control is "
+            "released.");
 
         ImGui::Separator();
         if (ImGui::Button("Apply", ImVec2(120, 0))) {
